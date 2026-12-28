@@ -9,6 +9,11 @@ const options = {
   autoListen: flag,
   localVoice: flag,
   slow: flag,
+  pointerEyeSize: (value) => ["small", "medium", "large"].includes(value),
+  pointerTailLength: (value) =>
+    ["off", "short", "long", "extra"].includes(value),
+  pointerGlideSpeed: (value) =>
+    ["fast", "medium", "slow", "glacial"].includes(value),
   shareControls: flag,
   oneWindow: flag,
   automaticUpdates: flag,

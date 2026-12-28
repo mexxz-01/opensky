@@ -650,6 +650,50 @@ const pages = {
         prefs.slow,
         attempt((on) => set("slow", on)),
       ),
+      row(
+        tr("Pointer eye size"),
+        "",
+        segments(
+          tr("Pointer eye size"),
+          [
+            ["small", tr("Small")],
+            ["medium", tr("Medium")],
+            ["large", tr("Large")],
+          ],
+          prefs.pointerEyeSize || "large",
+          quietly((value) => set("pointerEyeSize", value)),
+        ),
+      ),
+      row(
+        tr("Pointer tail length"),
+        "",
+        segments(
+          tr("Pointer tail length"),
+          [
+            ["off", tr("Off")],
+            ["short", tr("Short")],
+            ["long", tr("Long")],
+            ["extra", tr("Extra")],
+          ],
+          prefs.pointerTailLength || "extra",
+          quietly((value) => set("pointerTailLength", value)),
+        ),
+      ),
+      row(
+        tr("Pointer glide speed"),
+        "",
+        segments(
+          tr("Pointer glide speed"),
+          [
+            ["fast", tr("Fast")],
+            ["medium", tr("Medium")],
+            ["slow", tr("Slow")],
+            ["glacial", tr("Very slow")],
+          ],
+          prefs.pointerGlideSpeed || "glacial",
+          quietly((value) => set("pointerGlideSpeed", value)),
+        ),
+      ),
       prefs.controlNames &&
         toggles(
           tr("Share button names"),

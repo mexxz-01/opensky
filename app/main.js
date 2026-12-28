@@ -949,6 +949,9 @@ function settings() {
     languages: languageCatalog(),
     preferences: config.preferences || "",
     slow: !!config.slow,
+    pointerEyeSize: config.pointerEyeSize || "large",
+    pointerTailLength: config.pointerTailLength || "extra",
+    pointerGlideSpeed: config.pointerGlideSpeed || "glacial",
     reviewMode: reviewMode(),
     shareControls: namesShared(),
     // Only these desktops can name their buttons, and not every AI gets them.
@@ -2359,13 +2362,29 @@ async function showPointer({ x, y }, point, bounds, id) {
   unseen?.show();
   overlay.showInactive();
   const slow = !!config.slow;
-  sendMark({ action: "pointer", x, y, slow, id }, windows && point, bounds);
+  const pointerEyeSize = config.pointerEyeSize || "large";
+  const pointerTailLength = config.pointerTailLength || "extra";
+  const pointerGlideSpeed = config.pointerGlideSpeed || "glacial";
+  sendMark(
+    {
+      action: "pointer",
+      x,
+      y,
+      slow,
+      id,
+      pointerEyeSize,
+      pointerTailLength,
+      pointerGlideSpeed,
+    },
+    windows && point,
+    bounds,
+  );
   await delay(slow ? 720 : 220);
 }
-function tapPointer() {
+function tapPointer(id) {
   if (!pointing) return;
   unseen?.show();
-  overlay.webContents.send("mark", { action: "tap" });
+  overlay.webContents.send("mark", { action: "tap", id });
 }
 // It stays between steps and leaves soon after the work ends.
 function restPointer() {

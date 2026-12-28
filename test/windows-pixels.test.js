@@ -75,12 +75,21 @@ test("the renderer uses the monitor pixel offset for the label and pointer at 15
     pixel = { x: 2022, y: 14 };
   listeners.mark({ ...step, action: "pointer" }, pixel);
   listeners.mark({ ...step, action: "label", text: "Target" }, pixel);
-  const [arrow, label] = elements;
+  const arrow = elements.find(
+    (el) =>
+      el.className &&
+      el.className.startsWith("pointer") &&
+      !el.className.includes("tail"),
+  );
+  const label = elements.find((el) => el.className === "mark label");
   const x = pixel.x / 1.5 + "px",
     y = pixel.y / 1.5 + "px";
   assert.equal(arrow.style.transform, "translate(" + x + ", " + y + ")");
   assert.equal(label.style.left, x);
   assert.equal(label.style.top, y);
   listeners.mark({ ...step, action: "label", text: "Unscaled" });
-  assert.equal(elements[2].style.left, (790 * 1707) / 1000 + "px");
+  const unscaled = elements.find(
+    (el) => el.className === "mark label" && el !== label,
+  );
+  assert.equal(unscaled.style.left, (790 * 1707) / 1000 + "px");
 });

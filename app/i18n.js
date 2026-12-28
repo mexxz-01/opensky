@@ -1110,6 +1110,17 @@ const korean = {
   "Missing local transcript.": "음성 인식 결과를 받지 못했습니다.",
   "Codex request failed.":
     "ChatGPT 연결 프로그램이 요청을 처리하지 못했습니다.",
+  "Pointer eye size": "포인터 눈 크기",
+  Small: "작게",
+  Medium: "보통",
+  Large: "크게",
+  "Pointer tail length": "포인터 꼬리 길이",
+  Short: "짧게",
+  Long: "길게",
+  Extra: "매우 길게",
+  "Pointer glide speed": "포인터 미끄러짐 속도",
+  Slow: "느리게",
+  "Very slow": "매우 느리게",
 };
 
 const simplifiedChinese = {
@@ -2174,6 +2185,17 @@ const simplifiedChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "请使用以 https:// 开头的地址。否则只能连接你自己网络中的服务器。",
   "Codex request failed.": "ChatGPT 连接器未能处理请求。",
+  "Pointer eye size": "指针眼大小",
+  Small: "小",
+  Medium: "中",
+  Large: "大",
+  "Pointer tail length": "指针尾迹长度",
+  Short: "短",
+  Long: "长",
+  Extra: "特长",
+  "Pointer glide speed": "指针滑动速度",
+  Slow: "慢",
+  "Very slow": "非常慢",
 };
 
 const traditionalChinese = {
@@ -3239,6 +3261,17 @@ const traditionalChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "請使用以 https:// 開頭的位址。否則只能連接你自己網路中的伺服器。",
   "Codex request failed.": "ChatGPT 連接器無法處理請求。",
+  "Pointer eye size": "指標眼大小",
+  Small: "小",
+  Medium: "中",
+  Large: "大",
+  "Pointer tail length": "指標尾跡長度",
+  Short: "短",
+  Long: "長",
+  Extra: "特別長",
+  "Pointer glide speed": "指標滑動速度",
+  Slow: "慢",
+  "Very slow": "非常慢",
 };
 
 const translations = {
