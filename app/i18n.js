@@ -631,6 +631,9 @@ const korean = {
   "Position checked without clicking.": "클릭하지 않고 위치를 확인했습니다.",
   "Move the pointer onto the selected display.":
     "선택한 디스플레이로 포인터를 옮기세요.",
+  "Drag isn't supported on this desktop.":
+    "이 데스크톱에서는 드래그가 지원되지 않습니다.",
+  "Move the pointer before dragging.": "드래그하기 전에 포인터를 옮기세요.",
   "Check microphone access.": "마이크 권한을 확인하세요.",
   "Online voice was not tested.": "온라인 음성은 테스트하지 않았습니다.",
   "Local speech is ready.": "로컬 음성 인식이 준비되었습니다.",
@@ -1678,6 +1681,8 @@ const simplifiedChinese = {
   Pointer: "指针",
   "Position checked without clicking.": "已检查位置，没有点击。",
   "Move the pointer onto the selected display.": "请将指针移到所选显示器上。",
+  "Drag isn't supported on this desktop.": "此桌面不支持拖动。",
+  "Move the pointer before dragging.": "拖动前请先移动指针。",
   "Check microphone access.": "请检查麦克风权限。",
   "Online voice was not tested.": "未测试在线语音。",
   "Local speech is ready.": "本地语音已就绪。",
@@ -2740,6 +2745,8 @@ const traditionalChinese = {
   Pointer: "指標",
   "Position checked without clicking.": "已檢查位置，沒有點按。",
   "Move the pointer onto the selected display.": "請將指標移到所選的顯示器上。",
+  "Drag isn't supported on this desktop.": "此桌面不支援拖曳。",
+  "Move the pointer before dragging.": "拖曳前請先移動指標。",
   "Check microphone access.": "請檢查麥克風權限。",
   "Online voice was not tested.": "未測試線上語音。",
   "Local speech is ready.": "本機語音已就緒。",

@@ -76,6 +76,8 @@ test("reject malformed actions before executing a batch", () => {
     { action: "type", text: "" },
     { action: "scroll", dy: Infinity },
     { action: "record", seconds: 60 },
+    { action: "drag", x: 50 },
+    { action: "drag", y: 50 },
   ])
     assert.throws(() => validate([{ action: "click" }, step]));
   validate([local("screenshot"), local("record 3")]);
@@ -101,6 +103,15 @@ test("an AI can't click a named target without saying where it is", () => {
   }
   // What a person says or learned stays as it is.
   validate([{ action: "click", text: "YouTube" }]);
+});
+test("drag needs both endpoints and looks again after it", () => {
+  const step = { effect: "none", action: "drag", x: 150, y: 850 };
+  assert.deepEqual(validate([step]), [step]);
+  // A drag changes what is under the pointer, so the AI looks again next.
+  assert.equal(
+    nextLook(validate([{ effect: "none", action: "drag", x: 10, y: 10 }])),
+    1,
+  );
 });
 test("cold request queues behind configuration and batches feedback on same socket", async () => {
   const { client, events, ws } = setup();

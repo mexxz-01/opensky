@@ -53,7 +53,7 @@ function expectedState(step, control) {
 }
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
-  if (step.action.includes("click")) return true;
+  if (step.action.includes("click") || step.action === "drag") return true;
   if (step.action === "press") return !safeKey.test(step.text);
   return ["record", "copy_region", "type"].includes(step.action);
 }

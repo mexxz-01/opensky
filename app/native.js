@@ -5,6 +5,7 @@ const {
   windowsKeyboard,
   windowsTyping,
   windowsClick,
+  windowsDrag,
   countPresses,
   countStrokes,
   waitForApprovalRelease,
@@ -104,6 +105,12 @@ function quartz() {
           field(e, 1, i);
           emit(e);
         }
+    },
+    // Press where the pointer is, move to the destination, release there.
+    drag(from, to) {
+      emit(mouse(null, 1, from, 0));
+      emit(mouse(null, 6, to, 0));
+      emit(mouse(null, 2, to, 0));
     },
     scroll: (dy) => emit(wheel(null, 0, 1, -dy)),
     // Where the last key of a shortcut is on this Mac's keyboard, and whether a
@@ -474,6 +481,14 @@ function windows() {
       if (send(size, events, 40) !== size) throw Error(blocked);
       // Windows reports the button itself, whichever way they are swapped.
       if (count > 1) held.twice(flag === 8 ? 2 : 1);
+    },
+    // Press where the pointer is, move to the destination, release there.
+    drag(from, to) {
+      mayUse(active(), windowAt(from), windowAt(to));
+      const area = [76, 77, 78, 79].map((index) => metric(index));
+      const events = windowsDrag(from, to, area);
+      const size = events.length / 40;
+      if (send(size, events, 40) !== size) throw Error(blocked);
     },
     scroll(dy) {
       mayUse(active(), windowAt(this.cursorPixels()));

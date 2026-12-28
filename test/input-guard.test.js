@@ -7,6 +7,7 @@ const {
   alignWindowsPointer,
   windowsTyping,
   windowsClick,
+  windowsDrag,
   countPresses,
   countStrokes,
   typeWindowsText,
@@ -55,6 +56,79 @@ test("a Windows click carries its own position, on any display", () => {
       Math.floor((events.readInt32LE(at) * size) / 65536);
     assert.deepEqual([pixel(8, 4480) - 1920, pixel(12, 1440)], [x, y]);
   }
+});
+
+test("a Windows drag presses, moves and releases on any display", () => {
+  const area = [-1920, 0, 4480, 1440];
+  for (const [from, to] of [
+    [
+      { x: -1920, y: 0 },
+      { x: 2559, y: 1439 },
+    ],
+    [
+      { x: -1920, y: 1439 },
+      { x: 0, y: 0 },
+    ],
+    [
+      { x: 1279, y: 719 },
+      { x: 2000, y: 1 },
+    ],
+  ]) {
+    const events = windowsDrag(from, to, area);
+    assert.equal(events.length / 40, 4);
+    const flags = [...Array(4).keys()].map((i) =>
+      events.readUInt32LE(i * 40 + 20),
+    );
+    assert.deepEqual(flags, [0xc001, 0x0002, 0xc001, 0x0004]);
+    const at = (i, field) => i * 40 + field;
+    const pixel = (i, field, size) =>
+      Math.floor((events.readInt32LE(at(i, field)) * size) / 65536);
+    // X and Y offsets, and the flag field, in each 40-byte MOUSEINPUT record.
+    const DX = 8,
+      DY = 12,
+      FLAGS = 20;
+    // Press and release carry no offset: they happen wherever the pointer is.
+    assert.deepEqual([pixel(1, DX, 4480), pixel(1, DY, 1440)], [0, 0]);
+    assert.deepEqual([pixel(3, DX, 4480), pixel(3, DY, 1440)], [0, 0]);
+    // It starts from where the pointer was, then lands on the destination.
+    assert.deepEqual(
+      [pixel(0, DX, 4480) - 1920, pixel(0, DY, 1440)],
+      [from.x, from.y],
+    );
+    assert.deepEqual(
+      [pixel(2, DX, 4480) - 1920, pixel(2, DY, 1440)],
+      [to.x, to.y],
+    );
+  }
+});
+
+test("a stale virtual desktop cannot redirect a Windows drag", () => {
+  assert.throws(
+    () => windowsDrag({ x: -1, y: 0 }, { x: 10, y: 10 }, [0, 0, 1920, 1080]),
+    /Display changed/,
+  );
+  assert.throws(
+    () => windowsDrag({ x: 10, y: 10 }, { x: 2000, y: 10 }, [0, 0, 1920, 1080]),
+    /Display changed/,
+  );
+  assert.throws(
+    () =>
+      windowsDrag(
+        { x: 10, y: 10 },
+        { x: 10, y: 2000 },
+        [-1280, -720, 3200, 1440],
+      ),
+    /Display changed/,
+  );
+  assert.throws(
+    () =>
+      windowsDrag(
+        { x: -1280, y: 720 },
+        { x: -1280, y: 720 },
+        [-2561, 0, 131072, 1440],
+      ),
+    /Display changed/,
+  );
 });
 
 test("Windows types one Unicode code point per turn with a fresh check", async () => {

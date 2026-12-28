@@ -136,6 +136,31 @@ function windowsClick({ x, y }, [left, top, width, height], flag, count) {
   });
   return events;
 }
+// MOUSEINPUT records: place the pointer, press it down, move it, let go.
+// A drag starts where the pointer is and ends at the destination. The down
+// and the up carry no offset, so they happen wherever the pointer already is.
+function windowsDrag(from, to, [left, top, width, height]) {
+  const step = (value, size) => {
+    const encoded = Math.ceil((value * 65536) / size);
+    if (
+      !(value >= 0 && value < size) ||
+      encoded >= 65536 ||
+      Math.floor((encoded * size) / 65536) !== value
+    )
+      throw Error("Display changed. Ask again.");
+    return encoded;
+  };
+  const events = Buffer.alloc(160);
+  events.writeInt32LE(step(from.x - left, width), 8);
+  events.writeInt32LE(step(from.y - top, height), 12);
+  events.writeUInt32LE(0xc001, 20); // move, absolute, all displays
+  events.writeUInt32LE(0x0002, 40 + 20); // left down
+  events.writeInt32LE(step(to.x - left, width), 80 + 8);
+  events.writeInt32LE(step(to.y - top, height), 80 + 12);
+  events.writeUInt32LE(0xc001, 80 + 20); // move to the destination
+  events.writeUInt32LE(0x0004, 120 + 20); // left up
+  return events;
+}
 
 // Counts how often a mouse button went down, whoever asks about it. Windows says
 // once if a button was pressed since the last look, even if it's up again.
@@ -360,6 +385,7 @@ module.exports = {
   windowsKeyboard,
   windowsTyping,
   windowsClick,
+  windowsDrag,
   countPresses,
   countStrokes,
   foreground,

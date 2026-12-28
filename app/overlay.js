@@ -40,35 +40,79 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
-// Opensky's own pointer, the peak of its logo. The tip is the exact place. It
-// glides there from where it last was, and dips as it presses.
-let peak;
-function movePointer(step, pixel) {
+// Opensky's own pointers, one per command. Each is keyed by id so several
+// commands can show their pointer at the same time. The peak is the arrow head
+// (the "eyes"); a slow glide leaves a long, fading tail behind it.
+const peaks = new Map(); // id -> { el, trail: [] }
+function movePointer(step, pixel, id) {
   const { x, y } = overlayPoint(step, pixel);
   const at = `translate(${x}px, ${y}px)`;
-  if (!peak?.isConnected) {
-    peak = document.createElement("div");
-    peak.innerHTML =
+  let peak = peaks.get(id);
+  if (!peak) {
+    peak = {
+      el: document.createElement("div"),
+      trail: [],
+    };
+    peak.el.innerHTML =
       '<svg viewBox="12 20 102 80"><path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/></svg>';
-    peak.className = "pointer";
-    document.body.append(peak);
+    peak.el.className = "pointer";
+    document.body.append(peak.el);
     // The first time, it comes up from a little below.
-    peak.style.transform = at + " translate(40px, 60px)";
-    void peak.offsetWidth;
+    peak.el.style.transform = at + " translate(40px, 60px)";
+    void peak.el.offsetWidth;
+    peaks.set(id, peak);
   }
-  peak.className = step.slow ? "pointer slow" : "pointer";
-  peak.style.transform = at;
+  peak.el.className = step.slow ? "pointer slow" : "pointer";
+  peak.el.style.transform = at;
+  // A long, fading tail while the pointer glides slowly.
+  if (step.slow) {
+    const size = 6;
+    const seg = document.createElement("div");
+    Object.assign(seg.style, {
+      position: "absolute",
+      left: x - size / 2 + "px",
+      top: y - size / 2 + "px",
+      width: size + "px",
+      height: size + "px",
+      background: "currentColor",
+      opacity: "0.55",
+      borderRadius: "50%",
+      pointerEvents: "none",
+      transition: "opacity 600ms",
+    });
+    document.body.append(seg);
+    void seg.offsetWidth;
+    seg.style.opacity = "0";
+    peak.trail.push(seg);
+    setTimeout(() => seg.remove(), 700);
+    if (peak.trail.length > 12) peak.trail.shift().remove();
+  }
 }
-function tapPointer() {
+function tapPointer(id) {
+  const peak = peaks.get(id);
   if (!peak) return;
-  peak.classList.remove("tap");
-  void peak.offsetWidth;
-  peak.classList.add("tap");
+  peak.el.classList.remove("tap");
+  void peak.el.offsetWidth;
+  peak.el.classList.add("tap");
 }
-sky.on("clear", () => document.body.replaceChildren());
+function clearPointer(id) {
+  const peak = peaks.get(id);
+  if (!peak) return;
+  peak.trail.forEach((seg) => seg.remove());
+  peak.el.remove();
+  peaks.delete(id);
+}
+function clearPointers() {
+  for (const id of [...peaks.keys()]) clearPointer(id);
+}
+sky.on("clear", () => {
+  document.body.replaceChildren();
+  clearPointers();
+});
 sky.on("mark", (s, pixel) => {
-  if (s.action === "pointer") return movePointer(s, pixel);
-  if (s.action === "tap") return tapPointer();
+  if (s.action === "pointer") return movePointer(s, pixel, s.id);
+  if (s.action === "tap") return tapPointer(s.id);
+  if (s.action === "clear-pointer") return clearPointer(s.id);
   if (s.action === "numbers") {
     document.body.replaceChildren();
     for (const [i, { x, y }] of s.points.entries()) {

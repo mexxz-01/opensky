@@ -291,6 +291,7 @@ const actions = [
   "click",
   "double_click",
   "right_click",
+  "drag",
   "scroll",
   "press",
   "type",
@@ -531,6 +532,8 @@ function validate(steps) {
         "Record 1–15 seconds",
         "Give seconds as a whole number.",
       );
+    if (a === "drag" && (x == null || y == null))
+      throw new InvalidPosition("drag needs x and y");
     if (
       ["move", "label", "line", "box", "copy_region"].includes(a) ||
       x != null ||
@@ -557,7 +560,7 @@ function validate(steps) {
 }
 const mutates = (s) =>
   s.action.includes("click") ||
-  ["type", "press", "scroll", "open"].includes(s.action);
+  ["type", "press", "scroll", "open", "drag"].includes(s.action);
 // The result of a click, scroll or app change cannot be the picture used to
 // choose a subsequent point. So a plan runs up to that click, and the AI looks
 // again before it decides about the rest.

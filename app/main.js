@@ -2347,7 +2347,7 @@ let pointing = false,
   pointerTimer,
   redraw,
   unseen;
-async function showPointer({ x, y }, point, bounds) {
+async function showPointer({ x, y }, point, bounds, id) {
   if (!overlay || overlay.isDestroyed()) return;
   redraw?.leave();
   clearTimeout(pointerTimer);
@@ -2359,7 +2359,7 @@ async function showPointer({ x, y }, point, bounds) {
   unseen?.show();
   overlay.showInactive();
   const slow = !!config.slow;
-  sendMark({ action: "pointer", x, y, slow }, windows && point, bounds);
+  sendMark({ action: "pointer", x, y, slow, id }, windows && point, bounds);
   await delay(slow ? 720 : 220);
 }
 function tapPointer() {
@@ -2755,7 +2755,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     }
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
-    const pointerInput = a.includes("click") || a === "scroll";
+    const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
     physical = pointerInput || ["press", "type", "move", "open"].includes(a);
     if (voice && ownPointer && driver.typing()) guard.concurrent = true;
     // Without a place, it means where the person is pointing.
@@ -2850,7 +2850,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     // It arrives while the target is checked, and before any question.
     const p =
       s.x != null && (a === "move" || pointerInput) && gridPoint(bounds, s);
-    const shown = ownPointer && p ? showPointer(s, p, bounds) : null;
+    const shown = ownPointer && p ? showPointer(s, p, bounds, index) : null;
     const before = localOnly
       ? {}
       : await guard.before(s, check, {
@@ -2933,7 +2933,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     if (before.pressed) {
       returned = null;
       Object.assign(hand, before.hands);
-      tapPointer();
+      tapPointer(index);
       await delay(55);
       await verify();
       if (guard.unverified) break;
@@ -3007,7 +3007,33 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       continue;
     }
     if (mac && !trusted()) throw Error(needsAccess);
+    if (a === "drag" && !ownPointer)
+      throw Error("Drag isn't supported on this desktop.");
     if (ownPointer && (a === "move" || pointerInput)) {
+      if (a === "drag") {
+        // Drag: press where the pointer is, move to the place, release there.
+        // The real pointer ends at the drop target, so the next step still
+        // knows where it is.
+        await check();
+        const from = last;
+        if (!from) throw Error("Move the pointer before dragging.");
+        const to = p;
+        checkPoint(from);
+        checkPoint(to);
+        await shown;
+        await check();
+        if (visibility.park(windows ? screen.screenToDipPoint(to) : to))
+          await delay(35);
+        await driver.drag(from, to);
+        tapPointer(index);
+        last = to;
+        arrived = true;
+        returned = null;
+        if (!localOnly) await delay(config.slow ? 250 : 55);
+        await verify();
+        if (guard.unverified) break;
+        continue;
+      }
       // Without a place, it means where the person is pointing.
       const at = p || (await check());
       if (p) last = p;
@@ -3031,7 +3057,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         checkCapture?.();
         checkDisplay();
         if (a === "scroll") return driver.scroll(s.dy);
-        tapPointer();
+        tapPointer(index);
         return clicking(place);
       };
       if (p && pointerInput) {
@@ -3204,7 +3230,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     }
     // A click or key can change focus. A wait, a move or a mark can't
     // authorize a different window to receive the next step.
-    if (a.includes("click") || a === "press") returned = null;
+    if (a.includes("click") || a === "press" || a === "drag") returned = null;
     if (a === "type") {
       guard.wrote(s.text);
       // On X11, Opensky's own keys count as use too.
