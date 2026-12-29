@@ -694,6 +694,38 @@ const pages = {
           quietly((value) => set("pointerGlideSpeed", value)),
         ),
       ),
+      row(
+        tr("Pointer profile"),
+        "",
+        segments(
+          tr("Pointer profile"),
+          [
+            ["", tr("None")],
+            ["presenter", tr("Presenter")],
+            ["precision", tr("Precision")],
+            ["gaming", tr("Gaming")],
+            ["minimal", tr("Minimal")],
+          ],
+          prefs.pointerProfile || "",
+          quietly((value) => set("pointerProfile", value || undefined)),
+        ),
+      ),
+      row(
+        tr("Pointer color"),
+        "",
+        segments(
+          tr("Pointer color"),
+          [
+            ["", tr("Accent")],
+            ["#1763e6", tr("Blue")],
+            ["#ff8d85", tr("Red")],
+            ["#4fe0b0", tr("Green")],
+            ["#ffc861", tr("Yellow")],
+          ],
+          prefs.pointerColor || "",
+          quietly((value) => set("pointerColor", value || undefined)),
+        ),
+      ),
       prefs.controlNames &&
         toggles(
           tr("Share button names"),

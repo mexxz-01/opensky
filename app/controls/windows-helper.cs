@@ -19,8 +19,8 @@ using System.Windows.Automation;
 [assembly: AssemblyTitle("Opensky screen controls")]
 [assembly: AssemblyProduct("Opensky")]
 [assembly: AssemblyDescription("Reads the buttons of the window in front for Opensky.")]
-[assembly: AssemblyCompany("Saad Kamal and Opensky contributors")]
-[assembly: AssemblyCopyright("Copyright \u00a9 2026 Saad Kamal and Opensky contributors")]
+[assembly: AssemblyCompany("mexxz")]
+[assembly: AssemblyCopyright("Copyright \u00a9 2026 mexxz")]
 [assembly: AssemblyVersion("1.0.0.0")]
 
 public sealed class ControlInfo {

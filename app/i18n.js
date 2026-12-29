@@ -1121,6 +1121,18 @@ const korean = {
   "Pointer glide speed": "포인터 미끄러짐 속도",
   Slow: "느리게",
   "Very slow": "매우 느리게",
+  "Pointer profile": "포인터 프로필",
+  None: "없음",
+  Presenter: "발표자",
+  Precision: "정밀",
+  Gaming: "게임",
+  Minimal: "최소",
+  "Pointer color": "포인터 색상",
+  Accent: "강조",
+  Blue: "파란색",
+  Red: "빨간색",
+  Green: "초록색",
+  Yellow: "노란색",
 };
 
 const simplifiedChinese = {
@@ -2196,6 +2208,18 @@ const simplifiedChinese = {
   "Pointer glide speed": "指针滑动速度",
   Slow: "慢",
   "Very slow": "非常慢",
+  "Pointer profile": "指针配置文件",
+  None: "无",
+  Presenter: "演示",
+  Precision: "精准",
+  Gaming: "游戏",
+  Minimal: "极简",
+  "Pointer color": "指针颜色",
+  Accent: "强调色",
+  Blue: "蓝色",
+  Red: "红色",
+  Green: "绿色",
+  Yellow: "黄色",
 };
 
 const traditionalChinese = {
@@ -3272,6 +3296,18 @@ const traditionalChinese = {
   "Pointer glide speed": "指標滑動速度",
   Slow: "慢",
   "Very slow": "非常慢",
+  "Pointer profile": "指標設定檔",
+  None: "無",
+  Presenter: "簡報",
+  Precision: "精準",
+  Gaming: "遊戲",
+  Minimal: "極簡",
+  "Pointer color": "指標顏色",
+  Accent: "強調色",
+  Blue: "藍色",
+  Red: "紅色",
+  Green: "綠色",
+  Yellow: "黃色",
 };
 
 const translations = {

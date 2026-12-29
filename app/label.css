@@ -112,6 +112,10 @@
   transition: transform var(--motion-quick) var(--ease-out);
   width: 34px;
 }
+/* A custom theme color overrides the accent on the pointer path. */
+.pointer path {
+  fill: var(--pointer-color, var(--color-accent));
+}
 .pointer.slow {
   transition-duration: 950ms;
 }

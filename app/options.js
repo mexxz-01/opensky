@@ -14,6 +14,10 @@ const options = {
     ["off", "short", "long", "extra"].includes(value),
   pointerGlideSpeed: (value) =>
     ["fast", "medium", "slow", "glacial"].includes(value),
+  pointerProfile: (value) =>
+    ["presenter", "precision", "gaming", "minimal"].includes(value),
+  pointerColor: (value) =>
+    typeof value === "string" && /^#([0-9a-fA-F]{3,6})$/.test(value),
   shareControls: flag,
   oneWindow: flag,
   automaticUpdates: flag,

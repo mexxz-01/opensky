@@ -952,6 +952,8 @@ function settings() {
     pointerEyeSize: config.pointerEyeSize || "large",
     pointerTailLength: config.pointerTailLength || "extra",
     pointerGlideSpeed: config.pointerGlideSpeed || "glacial",
+    pointerProfile: config.pointerProfile || "",
+    pointerColor: config.pointerColor || "",
     reviewMode: reviewMode(),
     shareControls: namesShared(),
     // Only these desktops can name their buttons, and not every AI gets them.
@@ -2076,6 +2078,28 @@ const cursor = () =>
 // using their mouse. On Linux it still drives the only one there is. It waits
 // until that rests, and a hand on the mouse during a click takes over.
 const ownPointer = !linux;
+// Pointer profiles bundle eye size, tail length and glide speed into one pick.
+// The active profile supplies defaults; explicit settings override it.
+const pointerProfiles = {
+  presenter: { eyeSize: "large", tailLength: "extra", glideSpeed: "slow" },
+  precision: { eyeSize: "small", tailLength: "short", glideSpeed: "fast" },
+  gaming: { eyeSize: "medium", tailLength: "long", glideSpeed: "medium" },
+  minimal: { eyeSize: "small", tailLength: "off", glideSpeed: "fast" },
+};
+function resolvePointerValues() {
+  const profile =
+    config.pointerProfile && pointerProfiles[config.pointerProfile];
+  return {
+    pointerEyeSize:
+      config.pointerEyeSize || (profile && profile.eyeSize) || "large",
+    pointerTailLength:
+      config.pointerTailLength || (profile && profile.tailLength) || "extra",
+    pointerGlideSpeed:
+      config.pointerGlideSpeed || (profile && profile.glideSpeed) || "glacial",
+    pointerProfile: config.pointerProfile || "",
+    pointerColor: config.pointerColor || "",
+  };
+}
 const pointer = new Pointer({
   driver,
   cursor: () =>
@@ -2362,9 +2386,13 @@ async function showPointer({ x, y }, point, bounds, id) {
   unseen?.show();
   overlay.showInactive();
   const slow = !!config.slow;
-  const pointerEyeSize = config.pointerEyeSize || "large";
-  const pointerTailLength = config.pointerTailLength || "extra";
-  const pointerGlideSpeed = config.pointerGlideSpeed || "glacial";
+  const {
+    pointerEyeSize,
+    pointerTailLength,
+    pointerGlideSpeed,
+    pointerProfile,
+    pointerColor,
+  } = resolvePointerValues();
   sendMark(
     {
       action: "pointer",
@@ -2375,6 +2403,8 @@ async function showPointer({ x, y }, point, bounds, id) {
       pointerEyeSize,
       pointerTailLength,
       pointerGlideSpeed,
+      pointerProfile,
+      pointerColor,
     },
     windows && point,
     bounds,

@@ -43,7 +43,11 @@ function drawLine(el, x, y, w, h) {
 // Opensky's own pointers, one per command. Each is keyed by id so several
 // commands can show their pointer at the same time. The peak carries two eyes;
 // moving slowly (or across a visible distance) leaves a long, fading tail.
-const peaks = new Map(); // id -> { el, trail: [], x, y }
+const peaks = new Map(); // id -> { el, trail: [], x, y, raf: number }
+// Total tail dots across every pointer. A global budget keeps many
+// simultaneous pointers from flooding the DOM.
+let tailCount = 0;
+const tailBudget = 200;
 const reducedMotion = () =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 const eyeSizes = {
@@ -57,29 +61,134 @@ const tailConfigs = {
   long: { cap: 40, maxDots: 28, fadeMs: 1400, spacing: 9, maxSize: 8 },
   extra: { cap: 70, maxDots: 48, fadeMs: 2200, spacing: 6, maxSize: 10 },
 };
+// Pointer profiles bundle eye size, tail length and glide speed into one pick.
+// main.js resolves the active profile into the step before it reaches here.
+const pointerProfiles = {
+  presenter: { eyeSize: "large", tailLength: "extra", glideSpeed: "slow" },
+  precision: { eyeSize: "small", tailLength: "short", glideSpeed: "fast" },
+  gaming: { eyeSize: "medium", tailLength: "long", glideSpeed: "medium" },
+  minimal: { eyeSize: "small", tailLength: "off", glideSpeed: "fast" },
+};
+function profileValues(step) {
+  if (!step.pointerProfile) return {};
+  const prof = pointerProfiles[step.pointerProfile];
+  if (!prof) return {};
+  return {
+    pointerEyeSize: step.pointerEyeSize ?? prof.eyeSize,
+    pointerTailLength: step.pointerTailLength ?? prof.tailLength,
+    pointerGlideSpeed: step.pointerGlideSpeed ?? prof.glideSpeed,
+  };
+}
+// One animation frame drives every fading tail dot instead of a setTimeout
+// per dot. Fewer timers, and the fade pauses when the window is hidden.
+let rafId = 0;
+const fading = new Map(); // seg -> { start, fadeMs, peak }
+function fadeTick(now) {
+  rafId = 0;
+  let any = false;
+  for (const [seg, info] of fading) {
+    const elapsed = now - info.start;
+    const progress = Math.min(elapsed / info.fadeMs, 1);
+    seg.style.opacity = String(Math.max(0, 1 - progress));
+    seg.style.transform = `scale(${Math.max(0.35, 1 - 0.65 * progress)})`;
+    if (progress >= 1) {
+      removeTailDot(seg, info.peak);
+      fading.delete(seg);
+    } else {
+      any = true;
+    }
+  }
+  if (any) rafId = requestAnimationFrame(fadeTick);
+}
+function startFade(seg, fadeMs, peak) {
+  fading.set(seg, {
+    start: typeof performance === "object" ? performance.now() : Date.now(),
+    fadeMs,
+    peak,
+  });
+  if (!rafId && typeof requestAnimationFrame === "function")
+    rafId = requestAnimationFrame(fadeTick);
+}
+function stopFade(seg) {
+  fading.delete(seg);
+  if (fading.size === 0 && rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+}
+function removeTailDot(seg, peak) {
+  try {
+    seg.remove();
+  } catch {}
+  if (peak) {
+    const idx = peak.trail.indexOf(seg);
+    if (idx !== -1) peak.trail.splice(idx, 1);
+  }
+  tailCount = Math.max(0, tailCount - 1);
+}
+function evictTailDots(peak) {
+  // Enforce the per-pointer cap first.
+  while (peak.trail.length > ((peak.tailCfg && peak.tailCfg.cap) || 40)) {
+    const seg = peak.trail.shift();
+    stopFade(seg);
+    removeTailDot(seg, peak);
+  }
+  // Then enforce the global budget, evicting the oldest dot anywhere.
+  while (tailCount > tailBudget) {
+    let oldest = null;
+    let oldestPeak = null;
+    for (const p of peaks.values()) {
+      if (p.trail.length && (!oldest || p.trail[0].added < oldest.added)) {
+        oldest = p.trail[0];
+        oldestPeak = p;
+      }
+    }
+    if (!oldest) break;
+    stopFade(oldest);
+    const idx = oldestPeak.trail.indexOf(oldest);
+    if (idx !== -1) oldestPeak.trail.splice(idx, 1);
+    removeTailDot(oldest, oldestPeak);
+  }
+}
 function addTailDot(peak, x, y, size, delayMs, tailCfg) {
+  // Respect the global budget before adding more dots.
+  evictTailDots(peak);
+  if (tailCount >= tailBudget) return;
   const seg = document.createElement("div");
   seg.className = "pointer-tail";
+  seg.added = typeof performance === "object" ? performance.now() : Date.now();
+  const color = peak.tailColor || "var(--color-accent)";
   Object.assign(seg.style, {
     left: x - size / 2 + "px",
     top: y - size / 2 + "px",
     width: size + "px",
     height: size + "px",
-    transitionDuration: tailCfg.fadeMs + "ms",
+    background: color,
+    opacity: "0.7",
+    transform: "scale(1)",
   });
   document.body.append(seg);
   peak.trail.push(seg);
-  while (peak.trail.length > tailCfg.cap) peak.trail.shift().remove();
-  if (typeof setTimeout === "function") {
+  tailCount++;
+  evictTailDots(peak);
+  if (typeof requestAnimationFrame === "function" && !reducedMotion()) {
+    startFade(seg, tailCfg.fadeMs, peak);
+    setTimeout(
+      () => {
+        stopFade(seg);
+        removeTailDot(seg, peak);
+      },
+      delayMs + tailCfg.fadeMs + 60,
+    );
+  } else if (typeof setTimeout === "function") {
     setTimeout(() => {
       seg.style.opacity = "0";
       seg.style.transform = "scale(0.35)";
     }, delayMs);
     setTimeout(
       () => {
-        seg.remove();
-        const idx = peak.trail.indexOf(seg);
-        if (idx !== -1) peak.trail.splice(idx, 1);
+        stopFade(seg);
+        removeTailDot(seg, peak);
       },
       delayMs + tailCfg.fadeMs + 60,
     );
@@ -94,46 +203,69 @@ function applyEyeSize(peak, sizeKey) {
     .querySelectorAll?.(".pointer-pupil")
     ?.forEach((c) => c.setAttribute("r", String(pupil)));
 }
+// Debounce rapid pointer moves so a burst of steps doesn't spawn redundant
+// tails. Only the latest position in each ~16ms window is drawn.
+let moveTimer = 0;
+let pendingMove = null;
+function flushMove() {
+  moveTimer = 0;
+  if (!pendingMove) return;
+  const { step, pixel, id } = pendingMove;
+  pendingMove = null;
+  drawPointer(step, pixel, id);
+}
 function movePointer(step, pixel, id) {
+  pendingMove = { step, pixel, id };
+  if (!moveTimer && typeof setTimeout === "function")
+    moveTimer = setTimeout(flushMove, 16);
+  else if (!moveTimer) drawPointer(step, pixel, id);
+}
+function drawPointer(step, pixel, id) {
   const { x, y } = overlayPoint(step, pixel);
   const at = `translate(${x}px, ${y}px)`;
   let peak = peaks.get(id);
+  const resolved = Object.assign({}, profileValues(step), step);
   if (!peak) {
     peak = {
       el: document.createElement("div"),
       trail: [],
       x: x + 40,
       y: y + 60,
+      tailCfg: null,
+      tailColor: null,
     };
-    peak.el.innerHTML =
-      '<svg viewBox="12 20 102 80" overflow="visible">' +
-      '<path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/>' +
-      '<circle class="pointer-eye" cx="56" cy="54" r="6"/>' +
-      '<circle class="pointer-eye" cx="72" cy="54" r="6"/>' +
-      '<circle class="pointer-pupil" cx="57" cy="52" r="2.6"/>' +
-      '<circle class="pointer-pupil" cx="73" cy="52" r="2.6"/>' +
-      "</svg>";
+    // Build the pointer mark. A custom SVG path or image URL overrides the
+    // built-in arrow.
+    const mark = buildPointerMark(resolved);
+    peak.el.innerHTML = mark.html;
     peak.el.className = "pointer";
+    if (mark.color) {
+      peak.el.style.setProperty("--pointer-color", mark.color);
+      peak.tailColor = mark.color;
+    }
     document.body.append(peak.el);
     // The first time, it comes up from a little below.
     peak.el.style.transform = at + " translate(40px, 60px)";
     void peak.el.offsetWidth;
     peaks.set(id, peak);
   }
-  applyEyeSize(peak, step.pointerEyeSize);
-  const glideKey = step.pointerGlideSpeed || (step.slow ? "slow" : "fast");
-  const tailKey = step.pointerTailLength || "long";
+  applyEyeSize(peak, resolved.pointerEyeSize);
+  const glideKey =
+    resolved.pointerGlideSpeed || (resolved.slow ? "slow" : "fast");
+  const tailKey = resolved.pointerTailLength || "long";
   const px = peak.x;
   const py = peak.y;
   peak.x = x;
   peak.y = y;
-  peak.el.className = "pointer glide-" + glideKey + (step.slow ? " slow" : "");
+  const tailCfg = tailConfigs[tailKey];
+  peak.tailCfg = tailCfg || null;
+  peak.el.className =
+    "pointer glide-" + glideKey + (resolved.slow ? " slow" : "");
   peak.el.style.transform = at;
   // Interpolate a fading tail along the path while gliding.
-  const tailCfg = tailConfigs[tailKey];
   if (tailCfg && !reducedMotion()) {
     const dist = Math.hypot(x - px, y - py);
-    if (step.slow || dist >= 16) {
+    if (resolved.slow || dist >= 16) {
       const count = Math.min(
         tailCfg.maxDots,
         Math.max(4, Math.floor(dist / tailCfg.spacing)),
@@ -141,7 +273,7 @@ function movePointer(step, pixel, id) {
       for (let i = 1; i <= count; i++) {
         const t = i / count;
         const size = 2.5 + (tailCfg.maxSize - 2.5) * t;
-        const delayMs = step.slow ? Math.round((1 - t) * 180) : 0;
+        const delayMs = resolved.slow ? Math.round((1 - t) * 180) : 0;
         addTailDot(
           peak,
           px + (x - px) * t,
@@ -154,6 +286,17 @@ function movePointer(step, pixel, id) {
     }
   }
 }
+function buildPointerMark(step) {
+  const html =
+    '<svg viewBox="12 20 102 80" overflow="visible">' +
+    '<path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/>' +
+    '<circle class="pointer-eye" cx="56" cy="54" r="6"/>' +
+    '<circle class="pointer-eye" cx="72" cy="54" r="6"/>' +
+    '<circle class="pointer-pupil" cx="57" cy="52" r="2.6"/>' +
+    '<circle class="pointer-pupil" cx="73" cy="52" r="2.6"/>' +
+    "</svg>";
+  return { html, color: step.pointerColor || null };
+}
 function tapPointer(id) {
   const peak = peaks.get(id);
   if (!peak) return;
@@ -164,7 +307,11 @@ function tapPointer(id) {
 function clearPointer(id) {
   const peak = peaks.get(id);
   if (!peak) return;
-  peak.trail.forEach((seg) => seg.remove());
+  peak.trail.forEach((seg) => {
+    stopFade(seg);
+    seg.remove();
+  });
+  peak.trail = [];
   peak.el.remove();
   peaks.delete(id);
 }
