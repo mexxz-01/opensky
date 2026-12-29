@@ -14,8 +14,8 @@ Format: `{ "port": 12345, "token": "<hex>", "pid": 1234 }`. The file is removed 
 
 All requests require `Authorization: Bearer <token>`.
 
-- `GET /status` → `{ "ok": true, "aiTakeover": true, "foreground": { "id": "...", "name": "..." }, "logCount": 0 }`
-- `POST /ai-command` → accepts a single JSON command object or an array of command objects, validated and executed sequentially through `runAiCommands()`.
+- `GET /status` → `{ "ok": true, "aiTakeover": true, "foreground": { "id": "...", "name": "..." }, "screen": { "x": 0, "y": 0, "width": 1920, "height": 1080 }, "overlayVisible": true, "pointing": false, "logCount": 0, "recording": false, "rateLimit": { "enabled": false, "perMinute": 60 } }`
+- `POST /ai-command` → accepts a single JSON command object or an array of command objects, validated and executed sequentially through `runAiCommands()`. Returns `{ "ok": true, "results": [...], "foreground": { "id": "...", "name": "..." } }`.
 
 ## Supported Actions
 

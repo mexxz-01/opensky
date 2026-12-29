@@ -3731,8 +3731,10 @@ function showAiPointer(x, y) {
     if (!pointing && overlay.isVisible()) unseen?.leave();
     pointing = true;
     overlay.setContentProtection(true);
+    overlay.setAlwaysOnTop(true, "screen-saver");
     unseen?.show();
     overlay.showInactive();
+    overlay.moveTop();
     const values = resolvePointerValues();
     const match = activeProfile();
     if (match?.profile) {
@@ -3752,7 +3754,9 @@ function showAiPointer(x, y) {
       windows ? { x, y } : null,
       bounds,
     );
-  } catch {}
+  } catch (error) {
+    console.warn("AI pointer overlay failed:", error?.message || error);
+  }
 }
 
 async function runAiCommands(commands) {
@@ -3773,7 +3777,7 @@ async function runAiCommands(commands) {
     if (!result.ok) break;
   }
   restPointer();
-  return { ok: results.every((r) => r.ok), results };
+  return { ok: results.every((r) => r.ok), results, foreground: frontApp() };
 }
 
 // What an AI agent may run while takeover is on. A single command, or a batch
@@ -3867,15 +3871,6 @@ function applyProfile(match) {
   const nextKey = match ? match.key : "";
   if (nextKey === lastProfileKey) return;
   lastProfileKey = nextKey;
-  if (!overlay || overlay.isDestroyed()) return;
-  const p = match ? match.profile : null;
-  overlay.webContents.send("ui", {
-    pointerProfile: p?.pointerProfile ?? (config.pointerProfile || ""),
-    pointerColor: p?.pointerColor ?? (config.pointerColor || ""),
-    pointerSize: p?.pointerSize ?? (config.pointerSize || 34),
-    pointerGlideSpeed:
-      p?.pointerGlideSpeed ?? (config.pointerGlideSpeed || "glacial"),
-  });
 }
 async function runAiCommand(command) {
   const { action } = command;
@@ -4744,13 +4739,28 @@ function startTakeoverBridge() {
       return send(401, { ok: false, error: "Unauthorized" });
     if (!config.aiTakeover)
       return send(403, { ok: false, error: "AI takeover is turned off." });
-    if (req.method === "GET" && req.url === "/status")
+    if (req.method === "GET" && req.url === "/status") {
+      let screenBounds = null;
+      try {
+        screenBounds = shared().bounds;
+      } catch {}
       return send(200, {
         ok: true,
         aiTakeover: true,
         foreground: frontApp(),
+        screen: screenBounds,
+        overlayVisible: Boolean(
+          overlay && !overlay.isDestroyed() && overlay.isVisible(),
+        ),
+        pointing,
         logCount: commandLog.length,
+        recording: Boolean(recordingMacro),
+        rateLimit: {
+          enabled: !!config.rateLimit,
+          perMinute: config.rateLimitPerMinute || 60,
+        },
       });
+    }
     if (req.method !== "POST" || req.url !== "/ai-command")
       return send(404, { ok: false, error: "Not found" });
     let raw = "";
