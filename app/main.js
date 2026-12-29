@@ -48,6 +48,8 @@ app.commandLine.appendSwitch("disable-renderer-backgrounding");
 
 const fs = require("node:fs");
 const path = require("node:path");
+const http = require("node:http");
+const crypto = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
@@ -293,6 +295,8 @@ let bar,
   actionTimestamps = [],
   recordingMacro = null,
   lastProfileKey = "",
+  takeoverBridge = null,
+  takeoverBridgePath = "",
   sessionWatch,
   scheduleWatch;
 // A custom port means someone runs their own speech server.
@@ -914,6 +918,10 @@ function change(name, value) {
   if (name === "sessionTimeout" || name === "sessionTimeoutMinutes")
     startSessionWatch();
   if (name === "schedule" || name === "aiTakeover") startScheduleWatch();
+  if (name === "aiTakeover") {
+    if (value) startTakeoverBridge();
+    else stopTakeoverBridge();
+  }
   if (name === "profiles") lastProfileKey = "";
   if (name === "aiTakeover" || name === "sessionTimeout") rebuildTrayMenu();
   // These shape a session, so the next request starts a new one.
@@ -4661,10 +4669,89 @@ function cleanup() {
   setup?.close();
   stopSessionWatch();
   stopScheduleWatch();
+  stopTakeoverBridge();
   powerMonitor.off("lock-screen", onScreenLock);
 }
 function onScreenLock() {
   stop(tr("Screen locked."));
+}
+
+// Localhost-only HTTP bridge for external agents when AI takeover is enabled.
+// Bound strictly to 127.0.0.1 with a random bearer token saved in userData.
+function startTakeoverBridge() {
+  if (takeoverBridge || !config.aiTakeover) return;
+  const token = crypto.randomBytes(24).toString("hex");
+  const file = path.join(app.getPath("userData"), "bridge.json");
+  takeoverBridgePath = file;
+  const server = http.createServer((req, res) => {
+    const send = (code, body) => {
+      res.writeHead(code, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    const authHeader = req.headers.authorization || "";
+    const expected = `Bearer ${token}`;
+    if (
+      authHeader.length !== expected.length ||
+      !crypto.timingSafeEqual(
+        Buffer.from(authHeader),
+        Buffer.from(expected),
+      )
+    )
+      return send(401, { ok: false, error: "Unauthorized" });
+    if (!config.aiTakeover)
+      return send(403, { ok: false, error: "AI takeover is turned off." });
+    if (req.method === "GET" && req.url === "/status")
+      return send(200, {
+        ok: true,
+        aiTakeover: true,
+        foreground: frontApp(),
+        logCount: commandLog.length,
+      });
+    if (req.method !== "POST" || req.url !== "/ai-command")
+      return send(404, { ok: false, error: "Not found" });
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+      if (raw.length > 1024 * 1024) req.destroy();
+    });
+    req.on("end", async () => {
+      try {
+        const parsed = JSON.parse(raw || "null");
+        const commands = Array.isArray(parsed) ? parsed : [parsed];
+        const result = await runAiCommands(commands);
+        send(200, result);
+      } catch (error) {
+        send(400, { ok: false, error: error.message });
+      }
+    });
+  });
+  server.listen(0, "127.0.0.1", () => {
+    const addr = server.address();
+    if (addr && typeof addr === "object") {
+      try {
+        fs.writeFileSync(
+          file,
+          JSON.stringify({ port: addr.port, token, pid: process.pid }),
+          { mode: 0o600 },
+        );
+      } catch {}
+    }
+  });
+  takeoverBridge = server;
+}
+function stopTakeoverBridge() {
+  if (takeoverBridge) {
+    try {
+      takeoverBridge.close();
+    } catch {}
+    takeoverBridge = null;
+  }
+  if (takeoverBridgePath) {
+    try {
+      fs.rmSync(takeoverBridgePath, { force: true });
+    } catch {}
+    takeoverBridgePath = "";
+  }
 }
 
 // Show a small count on the tray icon (macOS) and in the tooltip everywhere.
@@ -4856,6 +4943,7 @@ else
     createTray();
     startSessionWatch();
     startScheduleWatch();
+    startTakeoverBridge();
     powerMonitor.on("lock-screen", onScreenLock);
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
