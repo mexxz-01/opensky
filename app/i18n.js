@@ -5,9 +5,11 @@ const korean = {
   "Actions per minute": "분당 작업 수",
   "{count} per minute": "분당 {count}회",
   "App profiles": "앱 프로필",
-  "Customize pointer and speed per app.": "앱별로 포인터와 속도를 맞춤 설정합니다.",
+  "Customize pointer and speed per app.":
+    "앱별로 포인터와 속도를 맞춤 설정합니다.",
   "Scheduled macros": "예약된 매크로",
-  "Run saved macros at a set time.": "저장된 매크로를 지정한 시간에 실행합니다.",
+  "Run saved macros at a set time.":
+    "저장된 매크로를 지정한 시간에 실행합니다.",
   "Start recording": "녹화 시작",
   "Stop recording": "녹화 중지",
   Pending: "대기 중",

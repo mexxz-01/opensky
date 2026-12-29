@@ -863,10 +863,8 @@ const pages = {
         () => go("profiles"),
       ),
       opens(tr("Macros"), tr("Record and replay actions."), () => go("macros")),
-      opens(
-        tr("Scheduled macros"),
-        tr("Run saved macros at a set time."),
-        () => go("schedule"),
+      opens(tr("Scheduled macros"), tr("Run saved macros at a set time."), () =>
+        go("schedule"),
       ),
       section("updates", tr("Updates"), ""),
       opens(tr("Set up again"), "", () =>

@@ -3907,7 +3907,10 @@ async function runAiCommand(command) {
 }
 ipcMain.handle("command-log", () =>
   commandLogHead
-    ? [...commandLog.slice(commandLogHead), ...commandLog.slice(0, commandLogHead)]
+    ? [
+        ...commandLog.slice(commandLogHead),
+        ...commandLog.slice(0, commandLogHead),
+      ]
     : commandLog,
 );
 ipcMain.handle("foregroundApp", () => frontApp());
@@ -3966,8 +3969,7 @@ ipcMain.handle("macro-record-status", () => ({
 }));
 ipcMain.handle("clipboard-read", () => clipboard.readText());
 ipcMain.handle("clipboard-write", (event, text) => {
-  if (typeof text !== "string")
-    throw Error("Clipboard text must be a string.");
+  if (typeof text !== "string") throw Error("Clipboard text must be a string.");
   clipboard.writeText(text);
   return { ok: true };
 });
@@ -4695,10 +4697,7 @@ function startTakeoverBridge() {
     const expected = `Bearer ${token}`;
     if (
       authHeader.length !== expected.length ||
-      !crypto.timingSafeEqual(
-        Buffer.from(authHeader),
-        Buffer.from(expected),
-      )
+      !crypto.timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected))
     )
       return send(401, { ok: false, error: "Unauthorized" });
     if (!config.aiTakeover)
