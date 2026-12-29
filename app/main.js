@@ -3872,6 +3872,21 @@ function applyProfile(match) {
   if (nextKey === lastProfileKey) return;
   lastProfileKey = nextKey;
 }
+async function takeAiScreenshot(signal) {
+  if (typeof driver.monitor === "function") return capture(signal);
+  const { bounds } = shared();
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: {
+      width: Math.max(1, bounds.width || 1280),
+      height: Math.max(1, bounds.height || 720),
+    },
+  });
+  const first = sources.find((s) => s.thumbnail && !s.thumbnail.isEmpty());
+  if (!first) throw Error("No screen image from the desktop.");
+  return first.thumbnail;
+}
+
 async function runAiCommand(command) {
   const { action } = command;
   applyProfile(activeProfile());
@@ -3911,15 +3926,15 @@ async function runAiCommand(command) {
         await delay(command.ms);
         return { ok: true };
       case "screenshot": {
-        const img = await capture(guard.signal);
-        return { ok: true, screenshot: jpeg(img) };
+        const img = await takeAiScreenshot(guard?.signal);
+        return { ok: true, screenshot: img.toJPEG(75).toString("base64") };
       }
       case "find": {
-        const img = await capture(guard.signal);
+        const img = await takeAiScreenshot(guard?.signal);
         const found = await readLabel(
           img.toDataURL(),
           command.text,
-          guard.signal,
+          guard?.signal,
         );
         if (!found) throw Error("Couldn’t find that on the screen.");
         return { ok: true, found: { x: found.x, y: found.y } };
