@@ -789,18 +789,6 @@ const pages = {
         attempt((on) => set("logCommands", on)),
       ),
       toggles(
-        tr("Allowed apps"),
-        tr("Only let the AI control these apps."),
-        prefs.allowedApps?.length > 0,
-        attempt((on) => {
-          if (on && !(prefs.allowedApps || []).length) {
-            go("allowedApps");
-            return;
-          }
-          set("allowedApps", on ? (prefs.allowedApps || []).slice() : []);
-        }),
-      ),
-      toggles(
         tr("Session timeout"),
         tr("Stop after {minutes} minutes idle.", {
           minutes: prefs.sessionTimeoutMinutes || 30,
@@ -852,11 +840,6 @@ const pages = {
             attempt((value) => set("rateLimitPerMinute", Number(value))),
           ),
         ),
-      opens(
-        tr("Allowed apps"),
-        tr("Choose which apps the AI may control."),
-        () => go("allowedApps"),
-      ),
       opens(
         tr("App profiles"),
         tr("Customize pointer and speed per app."),
@@ -940,52 +923,6 @@ const pages = {
           tr("Check now"),
           quietly(() => sky.invoke("checkUpdates")),
         ),
-      ),
-    ];
-  },
-  allowedApps() {
-    const list = prefs.allowedApps || [];
-    const input = h("input.find", {
-      placeholder: tr("App name, e.g. Brave"),
-      "aria-label": tr("App name"),
-    });
-    const items = list.map((app) =>
-      h(
-        "button.ln",
-        {
-          onclick: () =>
-            set(
-              "allowedApps",
-              list.filter((a) => a !== app),
-            ),
-        },
-        words(app, tr("Remove")),
-      ),
-    );
-    return [
-      section(
-        "allowedApps",
-        tr("Allowed apps"),
-        tr("Only let the AI control these apps."),
-      ),
-      ...items,
-      h(
-        ".two",
-        null,
-        input,
-        btn("sec", tr("Add"), () => {
-          const name = input.value.trim();
-          if (!name || list.includes(name)) return;
-          set("allowedApps", [...list, name]);
-        }),
-      ),
-      two(
-        btn("sec", tr("Add current app"), async () => {
-          const app = await sky.invoke("foregroundApp");
-          if (app && !list.includes(app.name))
-            set("allowedApps", [...list, app.name]);
-        }),
-        btn("sec", tr("Back"), () => go("more")),
       ),
     ];
   },
@@ -1223,7 +1160,6 @@ const titles = {
   commands: ["What you can say", "more"],
   instructions: ["Instructions", "more"],
   updates: ["Updates", "more"],
-  allowedApps: ["Allowed apps", "more"],
   profiles: ["App profiles", "more"],
   macros: ["Macros", "more"],
   schedule: ["Scheduled macros", "macros"],

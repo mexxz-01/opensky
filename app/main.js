@@ -986,7 +986,6 @@ function settings() {
     sessionTimeoutMinutes: config.sessionTimeoutMinutes || 30,
     rateLimit: !!config.rateLimit,
     rateLimitPerMinute: config.rateLimitPerMinute || 60,
-    allowedApps: config.allowedApps || [],
     profiles: config.profiles || {},
     macros: config.macros || {},
     schedule: config.schedule || [],
@@ -3835,18 +3834,6 @@ function applyProfile(match) {
 async function runAiCommand(command) {
   const { action } = command;
   applyProfile(activeProfile());
-  const input =
-    action === "click" ||
-    action === "type" ||
-    action === "press" ||
-    action === "hotkey" ||
-    action === "move" ||
-    action === "drag" ||
-    action === "scroll" ||
-    action === "paste" ||
-    (action === "copy" && typeof command.text !== "string");
-  if (input && !allowedApp())
-    return { ok: false, error: "This app isn't allowed." };
   try {
     switch (action) {
       case "click":
@@ -4793,20 +4780,6 @@ function logCommand(action, ok, error) {
     commandLogHead = (commandLogHead + 1) % COMMAND_LOG_MAX;
   }
   setBadge(commandLog.length);
-}
-
-// Whether the AI may drive the app that is in front right now.
-function allowedApp() {
-  const allowed = config.allowedApps;
-  if (!allowed || !allowed.length) return true;
-  const app = frontApp();
-  if (!app) return false;
-  const allowedLower = allowed.map((a) => String(a).toLowerCase());
-  const id = app.id ? String(app.id).toLowerCase() : "";
-  const name = app.name ? String(app.name).toLowerCase() : "";
-  return Boolean(
-    (id && allowedLower.includes(id)) || (name && allowedLower.includes(name)),
-  );
 }
 
 // Rebuild the tray menu so it reflects whether AI takeover and session

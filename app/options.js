@@ -44,9 +44,6 @@ const options = {
     Number.isFinite(value) &&
     value >= 1 &&
     value <= 10080,
-  allowedApps: (value) =>
-    Array.isArray(value) &&
-    value.every((app) => typeof app === "string" && app),
   macros: (value) =>
     value &&
     typeof value === "object" &&
