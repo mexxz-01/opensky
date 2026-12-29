@@ -910,6 +910,7 @@ function change(name, value) {
   if (name === "show") applyPresence();
   if (name === "sessionTimeout" || name === "sessionTimeoutMinutes")
     startSessionWatch();
+  if (name === "schedule" || name === "aiTakeover") startScheduleWatch();
   if (name === "aiTakeover" || name === "sessionTimeout") rebuildTrayMenu();
   // These shape a session, so the next request starts a new one.
   if (
@@ -3820,7 +3821,11 @@ async function runAiCommand(command) {
     return { ok: false, error: error.message };
   }
 }
-ipcMain.handle("command-log", () => commandLog);
+ipcMain.handle("command-log", () =>
+  commandLogHead
+    ? [...commandLog.slice(commandLogHead), ...commandLog.slice(0, commandLogHead)]
+    : commandLog,
+);
 ipcMain.handle("foregroundApp", () => frontApp());
 ipcMain.handle("macro-list", () => Object.keys(config.macros || {}));
 ipcMain.handle("macro-save", (event, name, commands) => {
@@ -4552,10 +4557,13 @@ function cleanup() {
   whisper?.close();
   onDevice?.close();
   setup?.close();
+  stopSessionWatch();
+  stopScheduleWatch();
 }
 
 // Show a small count on the tray icon (macOS) and in the tooltip everywhere.
-function setBadge(count) {
+function setBadge(count, force = false) {
+  if (!force && count === badgeCount) return;
   badgeCount = count;
   if (!tray) return;
   try {
@@ -4568,15 +4576,22 @@ function setBadge(count) {
 }
 
 // Keep a short ring buffer of the actions Opensky ran, for the Log commands page.
+const COMMAND_LOG_MAX = 200;
+let commandLogHead = 0;
 function logCommand(action, ok, error) {
   if (!config.logCommands) return;
-  commandLog.push({
+  const entry = {
     time: Date.now(),
     action,
     ok,
     error: error ? String(error) : undefined,
-  });
-  if (commandLog.length > 200) commandLog.shift();
+  };
+  if (commandLog.length < COMMAND_LOG_MAX) {
+    commandLog.push(entry);
+  } else {
+    commandLog[commandLogHead] = entry;
+    commandLogHead = (commandLogHead + 1) % COMMAND_LOG_MAX;
+  }
   setBadge(commandLog.length);
 }
 
@@ -4585,8 +4600,12 @@ function allowedApp() {
   const allowed = config.allowedApps;
   if (!allowed || !allowed.length) return true;
   const app = frontApp();
+  if (!app) return false;
+  const allowedLower = allowed.map((a) => String(a).toLowerCase());
+  const id = app.id ? String(app.id).toLowerCase() : "";
+  const name = app.name ? String(app.name).toLowerCase() : "";
   return Boolean(
-    app && (allowed.includes(app.id) || allowed.includes(app.name)),
+    (id && allowedLower.includes(id)) || (name && allowedLower.includes(name)),
   );
 }
 
@@ -4611,7 +4630,7 @@ function rebuildTrayMenu() {
     { label: tr("Quit"), click: () => app.quit() },
   ];
   tray.setContextMenu(Menu.buildFromTemplate(items));
-  setBadge(badgeCount);
+  setBadge(badgeCount, true);
 }
 
 // Watch for idle time and stop Opensky's session when the timeout is reached.
@@ -4620,11 +4639,16 @@ function startSessionWatch() {
   if (!config.sessionTimeout) return;
   const minutes = config.sessionTimeoutMinutes || 30;
   const idle = idleSince({ seconds: () => powerMonitor.getSystemIdleTime() });
+  let timedOut = false;
   sessionWatch = setInterval(async () => {
     try {
-      if (await idle(minutes * 60)) {
+      const isIdle = await idle(minutes * 60);
+      if (isIdle && !timedOut) {
+        timedOut = true;
         stop(tr("Session timed out."));
         setBadge(0);
+      } else if (!isIdle) {
+        timedOut = false;
       }
     } catch {}
   }, 30000);
@@ -4637,11 +4661,23 @@ function stopSessionWatch() {
 // Fire any scheduled macros whose time has come.
 function startScheduleWatch() {
   stopScheduleWatch();
+  if (!config.aiTakeover) return;
+  const jobs = config.schedule || [];
+  if (!jobs.some((job) => !job.done)) return;
   scheduleWatch = setInterval(async () => {
+    if (!config.aiTakeover) {
+      stopScheduleWatch();
+      return;
+    }
     const now = Date.now();
     let dirty = false;
+    let remaining = false;
     for (const job of config.schedule || []) {
-      if (job.done || job.at > now) continue;
+      if (job.done) continue;
+      if (job.at > now) {
+        remaining = true;
+        continue;
+      }
       job.done = true;
       dirty = true;
       try {
@@ -4650,6 +4686,7 @@ function startScheduleWatch() {
       } catch {}
     }
     if (dirty) write(config);
+    if (!remaining) stopScheduleWatch();
   }, 60000);
 }
 function stopScheduleWatch() {

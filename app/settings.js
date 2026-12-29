@@ -792,9 +792,13 @@ const pages = {
         tr("Allowed apps"),
         tr("Only let the AI control these apps."),
         prefs.allowedApps?.length > 0,
-        attempt((on) =>
-          set("allowedApps", on ? (prefs.allowedApps || []).slice() : []),
-        ),
+        attempt((on) => {
+          if (on && !(prefs.allowedApps || []).length) {
+            go("allowedApps");
+            return;
+          }
+          set("allowedApps", on ? (prefs.allowedApps || []).slice() : []);
+        }),
       ),
       toggles(
         tr("Session timeout"),
@@ -956,11 +960,18 @@ const pages = {
     const names = Object.keys(macros);
     const items = names.map((name) =>
       h(
-        "button.ln",
-        { onclick: () => sky.invoke("macro-play", name).catch(fail) },
-        words(name, tr("Play")),
+        ".two",
+        null,
+        h(
+          "button.ln",
+          { onclick: () => sky.invoke("macro-play", name).catch(fail) },
+          words(name, tr("Play")),
+        ),
         btn("sec", tr("Delete"), () =>
-          sky.invoke("macro-delete", name).then(() => go("macros")),
+          sky
+            .invoke("macro-delete", name)
+            .then(() => go("macros"))
+            .catch(fail),
         ),
       ),
     );
