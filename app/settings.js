@@ -826,12 +826,48 @@ const pages = {
             attempt((value) => set("sessionTimeoutMinutes", Number(value))),
           ),
         ),
+      toggles(
+        tr("Rate limit"),
+        tr("Max {count} AI actions per minute.", {
+          count: prefs.rateLimitPerMinute || 60,
+        }),
+        prefs.rateLimit,
+        attempt((on) => set("rateLimit", on)),
+      ),
+      prefs.rateLimit &&
+        row(
+          tr("Actions per minute"),
+          tr("{count} per minute", {
+            count: prefs.rateLimitPerMinute || 60,
+          }),
+          segments(
+            tr("Actions per minute"),
+            [
+              ["10", "10"],
+              ["30", "30"],
+              ["60", "60"],
+              ["120", "120"],
+            ],
+            String(prefs.rateLimitPerMinute || 60),
+            attempt((value) => set("rateLimitPerMinute", Number(value))),
+          ),
+        ),
       opens(
         tr("Allowed apps"),
         tr("Choose which apps the AI may control."),
         () => go("allowedApps"),
       ),
+      opens(
+        tr("App profiles"),
+        tr("Customize pointer and speed per app."),
+        () => go("profiles"),
+      ),
       opens(tr("Macros"), tr("Record and replay actions."), () => go("macros")),
+      opens(
+        tr("Scheduled macros"),
+        tr("Run saved macros at a set time."),
+        () => go("schedule"),
+      ),
       section("updates", tr("Updates"), ""),
       opens(tr("Set up again"), "", () =>
         sky.invoke("openSetup", "welcome").catch(fail),
@@ -984,6 +1020,29 @@ const pages = {
       "aria-label": tr("Commands"),
       maxlength: 5000,
     });
+    const recBtn = btn("sec", tr("Start recording"), async () => {
+      try {
+        const status = await sky.invoke("macro-record-status");
+        if (status.recording) {
+          const name = nameInput.value.trim();
+          const res = await sky.invoke("macro-record-stop", name || undefined);
+          recBtn.textContent = tr("Start recording");
+          cmdInput.value = JSON.stringify(res.commands || [], null, 2);
+          if (res.saved) go("macros");
+        } else {
+          await sky.invoke("macro-record-start");
+          recBtn.textContent = tr("Stop recording");
+        }
+      } catch (err) {
+        fail(err);
+      }
+    });
+    sky
+      .invoke("macro-record-status")
+      .then((status) => {
+        if (status?.recording) recBtn.textContent = tr("Stop recording");
+      })
+      .catch(() => {});
     return [
       section("macros", tr("Macros"), tr("Record and replay actions.")),
       ...items,
@@ -1006,6 +1065,148 @@ const pages = {
             .catch(fail);
         }),
       ),
+      two(
+        recBtn,
+        btn("sec", tr("Scheduled macros"), () => go("schedule")),
+      ),
+      two(btn("sec", tr("Back"), () => go("more"))),
+    ];
+  },
+  schedule() {
+    const list = prefs.schedule || [];
+    const macroNames = Object.keys(prefs.macros || {});
+    const items = list.map((job, index) => {
+      const when = new Date(job.at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const status = job.done ? tr("Done") : tr("Pending");
+      return h(
+        ".two",
+        null,
+        words(`${job.macro} · ${when}`, status),
+        btn("sec", tr("Delete"), () => {
+          const next = list.filter((_, i) => i !== index);
+          set("schedule", next);
+        }),
+      );
+    });
+    const macroSelect = h(
+      "select.find",
+      { "aria-label": tr("Macro") },
+      ...(macroNames.length
+        ? macroNames.map((n) => h("option", { value: n }, n))
+        : [h("option", { value: "" }, tr("No macros yet"))]),
+    );
+    const timeInput = h("input.find", {
+      type: "time",
+      value: "09:00",
+      "aria-label": tr("Run at"),
+    });
+    return [
+      section(
+        "schedule",
+        tr("Scheduled macros"),
+        tr("Run saved macros at a set time."),
+      ),
+      ...items,
+      h(
+        ".two",
+        null,
+        macroSelect,
+        timeInput,
+        btn("sec", tr("Schedule"), () => {
+          const macro = macroSelect.value;
+          if (!macro) return fail(tr("Create a macro first."));
+          const [hh, mm] = (timeInput.value || "").split(":").map(Number);
+          if (!Number.isFinite(hh) || !Number.isFinite(mm))
+            return fail(tr("Choose a valid time."));
+          const target = new Date();
+          target.setHours(hh, mm, 0, 0);
+          if (target.getTime() <= Date.now())
+            target.setDate(target.getDate() + 1);
+          set("schedule", [
+            ...list,
+            { macro, at: target.getTime(), done: false },
+          ]);
+        }),
+      ),
+      two(btn("sec", tr("Back"), () => go("macros"))),
+    ];
+  },
+  profiles() {
+    const profiles = prefs.profiles || {};
+    const names = Object.keys(profiles);
+    const items = names.map((name) => {
+      const p = profiles[name] || {};
+      const detail = [
+        p.pointerProfile,
+        p.pointerSize ? `${p.pointerSize}px` : "",
+        p.pointerColor,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return h(
+        ".two",
+        null,
+        words(name, detail || tr("Default")),
+        btn("sec", tr("Delete"), () => {
+          const next = { ...profiles };
+          delete next[name];
+          set("profiles", next);
+        }),
+      );
+    });
+    const appInput = h("input.find", {
+      placeholder: tr("App name, e.g. Brave"),
+      "aria-label": tr("App name"),
+    });
+    const presetSelect = h(
+      "select.find",
+      { "aria-label": tr("Pointer profile") },
+      h("option", { value: "" }, tr("Default")),
+      h("option", { value: "presenter" }, tr("Presenter")),
+      h("option", { value: "precision" }, tr("Precision")),
+      h("option", { value: "gaming" }, tr("Gaming")),
+      h("option", { value: "minimal" }, tr("Minimal")),
+    );
+    const sizeSelect = h(
+      "select.find",
+      { "aria-label": tr("Pointer size") },
+      h("option", { value: "24" }, "24px"),
+      h("option", { value: "34", selected: true }, "34px"),
+      h("option", { value: "48" }, "48px"),
+    );
+    const colorInput = h("input.find", {
+      type: "color",
+      value: prefs.pointerColor || "#3b82f6",
+      "aria-label": tr("Pointer color"),
+    });
+    return [
+      section(
+        "profiles",
+        tr("App profiles"),
+        tr("Customize pointer and speed per app."),
+      ),
+      ...items,
+      h(
+        ".two",
+        null,
+        appInput,
+        presetSelect,
+        sizeSelect,
+        colorInput,
+        btn("sec", tr("Save"), () => {
+          const appName = appInput.value.trim();
+          if (!appName) return fail(tr("App name is required."));
+          const entry = {
+            pointerSize: Number(sizeSelect.value),
+            pointerColor: colorInput.value,
+          };
+          if (presetSelect.value) entry.pointerProfile = presetSelect.value;
+          set("profiles", { ...profiles, [appName]: entry });
+        }),
+      ),
       two(btn("sec", tr("Back"), () => go("more"))),
     ];
   },
@@ -1025,7 +1226,9 @@ const titles = {
   instructions: ["Instructions", "more"],
   updates: ["Updates", "more"],
   allowedApps: ["Allowed apps", "more"],
+  profiles: ["App profiles", "more"],
   macros: ["Macros", "more"],
+  schedule: ["Scheduled macros", "macros"],
 };
 
 let recording;

@@ -1,4 +1,25 @@
 const korean = {
+  "Screen locked.": "화면이 잠겼습니다.",
+  "Rate limit": "속도 제한",
+  "Max {count} AI actions per minute.": "분당 최대 {count}개의 AI 작업.",
+  "Actions per minute": "분당 작업 수",
+  "{count} per minute": "분당 {count}회",
+  "App profiles": "앱 프로필",
+  "Customize pointer and speed per app.": "앱별로 포인터와 속도를 맞춤 설정합니다.",
+  "Scheduled macros": "예약된 매크로",
+  "Run saved macros at a set time.": "저장된 매크로를 지정한 시간에 실행합니다.",
+  "Start recording": "녹화 시작",
+  "Stop recording": "녹화 중지",
+  Pending: "대기 중",
+  Macro: "매크로",
+  "No macros yet": "아직 매크로가 없습니다",
+  "Run at": "실행 시간",
+  Schedule: "예약",
+  "Create a macro first.": "먼저 매크로를 만드세요.",
+  "Choose a valid time.": "올바른 시간을 선택하세요.",
+  Default: "기본값",
+  "App name is required.": "앱 이름이 필요합니다.",
+  "Clipboard text must be a string.": "클립보드 텍스트는 문자열이어야 합니다.",
   "Paused · Open the app in Wayland mode to type.":
     "일시 정지 · 입력하려면 앱을 Wayland 모드로 여세요.",
   "Opensky checks one picture of your screen on this computer, then discards it.":
@@ -1204,6 +1225,27 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Screen locked.": "屏幕已锁定。",
+  "Rate limit": "速率限制",
+  "Max {count} AI actions per minute.": "每分钟最多 {count} 次 AI 操作。",
+  "Actions per minute": "每分钟操作数",
+  "{count} per minute": "每分钟 {count} 次",
+  "App profiles": "应用配置",
+  "Customize pointer and speed per app.": "按应用自定义指针和速度。",
+  "Scheduled macros": "定时宏",
+  "Run saved macros at a set time.": "在设定时间运行已保存的宏。",
+  "Start recording": "开始录制",
+  "Stop recording": "停止录制",
+  Pending: "等待中",
+  Macro: "宏",
+  "No macros yet": "暂无宏",
+  "Run at": "运行时间",
+  Schedule: "定时",
+  "Create a macro first.": "请先创建一个宏。",
+  "Choose a valid time.": "请选择有效的时间。",
+  Default: "默认",
+  "App name is required.": "需要填写应用名称。",
+  "Clipboard text must be a string.": "剪贴板文本必须是字符串。",
   "Paused · Open the app in Wayland mode to type.":
     "已暂停 · 请以 Wayland 模式打开应用以便输入。",
   "Opensky checks one picture of your screen on this computer, then discards it.":
@@ -2355,6 +2397,27 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Screen locked.": "螢幕已鎖定。",
+  "Rate limit": "速率限制",
+  "Max {count} AI actions per minute.": "每分鐘最多 {count} 次 AI 操作。",
+  "Actions per minute": "每分鐘操作數",
+  "{count} per minute": "每分鐘 {count} 次",
+  "App profiles": "應用程式設定檔",
+  "Customize pointer and speed per app.": "依應用程式自訂指標與速度。",
+  "Scheduled macros": "排程巨集",
+  "Run saved macros at a set time.": "在設定時間執行已儲存的巨集。",
+  "Start recording": "開始錄製",
+  "Stop recording": "停止錄製",
+  Pending: "等待中",
+  Macro: "巨集",
+  "No macros yet": "尚無巨集",
+  "Run at": "執行時間",
+  Schedule: "排程",
+  "Create a macro first.": "請先建立一個巨集。",
+  "Choose a valid time.": "請選擇有效的時間。",
+  Default: "預設",
+  "App name is required.": "需要填寫應用程式名稱。",
+  "Clipboard text must be a string.": "剪貼簿文字必須是字串。",
   "Paused · Open the app in Wayland mode to type.":
     "已暫停 · 請以 Wayland 模式開啟應用程式以便輸入。",
   "Opensky checks one picture of your screen on this computer, then discards it.":

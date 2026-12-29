@@ -41,6 +41,11 @@ contextBridge.exposeInMainWorld("sky", {
         "macro-save",
         "macro-play",
         "macro-delete",
+        "macro-record-start",
+        "macro-record-stop",
+        "macro-record-status",
+        "clipboard-read",
+        "clipboard-write",
       ].includes(name)
     )
       return ipc.invoke(name, ...args);

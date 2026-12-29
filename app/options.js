@@ -62,6 +62,52 @@ const options = {
             typeof c.action === "string",
         ),
     ),
+  schedule: (value) =>
+    Array.isArray(value) &&
+    value.every(
+      (job) =>
+        job &&
+        typeof job === "object" &&
+        !Array.isArray(job) &&
+        typeof job.macro === "string" &&
+        job.macro.length > 0 &&
+        typeof job.at === "number" &&
+        Number.isFinite(job.at) &&
+        typeof job.done === "boolean",
+    ),
+  profiles: (value) =>
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([name, profile]) =>
+        name.length > 0 &&
+        profile &&
+        typeof profile === "object" &&
+        !Array.isArray(profile) &&
+        (profile.pointerProfile === undefined ||
+          profile.pointerProfile === "" ||
+          ["presenter", "precision", "gaming", "minimal"].includes(
+            profile.pointerProfile,
+          )) &&
+        (profile.pointerColor === undefined ||
+          profile.pointerColor === "" ||
+          (typeof profile.pointerColor === "string" &&
+            /^#([0-9a-fA-F]{3,6})$/.test(profile.pointerColor))) &&
+        (profile.pointerSize === undefined ||
+          (typeof profile.pointerSize === "number" &&
+            [24, 34, 48].includes(profile.pointerSize))) &&
+        (profile.pointerGlideSpeed === undefined ||
+          ["fast", "medium", "slow", "glacial"].includes(
+            profile.pointerGlideSpeed,
+          )),
+    ),
+  rateLimit: flag,
+  rateLimitPerMinute: (value) =>
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 1 &&
+    value <= 600,
 };
 function setOption(config, name, value) {
   if (!Object.hasOwn(options, name) || !options[name](value))

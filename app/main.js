@@ -290,6 +290,9 @@ let bar,
   stopActiveWatch,
   badgeCount = 0,
   commandLog = [],
+  actionTimestamps = [],
+  recordingMacro = null,
+  lastProfileKey = "",
   sessionWatch,
   scheduleWatch;
 // A custom port means someone runs their own speech server.
@@ -911,6 +914,7 @@ function change(name, value) {
   if (name === "sessionTimeout" || name === "sessionTimeoutMinutes")
     startSessionWatch();
   if (name === "schedule" || name === "aiTakeover") startScheduleWatch();
+  if (name === "profiles") lastProfileKey = "";
   if (name === "aiTakeover" || name === "sessionTimeout") rebuildTrayMenu();
   // These shape a session, so the next request starts a new one.
   if (
@@ -968,7 +972,10 @@ function settings() {
     logCommands: !!config.logCommands,
     sessionTimeout: !!config.sessionTimeout,
     sessionTimeoutMinutes: config.sessionTimeoutMinutes || 30,
+    rateLimit: !!config.rateLimit,
+    rateLimitPerMinute: config.rateLimitPerMinute || 60,
     allowedApps: config.allowedApps || [],
+    profiles: config.profiles || {},
     macros: config.macros || {},
     schedule: config.schedule || [],
     reviewMode: reviewMode(),
@@ -3677,13 +3684,31 @@ ipcMain.handle("ai-command", async (event, command) => {
 
 // Run a batch of AI commands: validate every step before the first action,
 // then run them in order. A failed step stops the rest instead of continuing.
+function checkRateLimit() {
+  if (!config.rateLimit) return;
+  const limit = config.rateLimitPerMinute || 60;
+  const cutoff = Date.now() - 60000;
+  while (actionTimestamps.length && actionTimestamps[0] < cutoff)
+    actionTimestamps.shift();
+  if (actionTimestamps.length >= limit)
+    throw Error("Rate limit reached. Try again in a moment.");
+  actionTimestamps.push(Date.now());
+}
+
 async function runAiCommands(commands) {
   if (!commands.length) throw Error("No AI command.");
   for (const c of commands) checkAiCommand(c);
   const results = [];
   for (const c of commands) {
+    try {
+      checkRateLimit();
+    } catch (error) {
+      results.push({ ok: false, error: error.message });
+      break;
+    }
     const result = await runAiCommand(c);
     logCommand(c.action, result.ok, result.error && Error(result.error));
+    if (recordingMacro && result.ok) recordingMacro.push({ ...c });
     results.push(result);
     if (!result.ok) break;
   }
@@ -3704,6 +3729,8 @@ const aiCommandKinds = [
   "wait",
   "screenshot",
   "find",
+  "copy",
+  "paste",
 ];
 function unknownAiCommand(name) {
   return Error("Unknown AI command: " + name);
@@ -3755,10 +3782,43 @@ function checkAiCommand(command) {
       if (typeof command.text !== "string" || !command.text)
         throw Error("AI find needs text.");
       break;
+    case "copy":
+    case "paste":
+      if (command.text !== undefined && typeof command.text !== "string")
+        throw Error("Clipboard text must be a string.");
+      break;
   }
+}
+function activeProfile() {
+  const profiles = config.profiles;
+  if (!profiles || typeof profiles !== "object") return null;
+  const appInfo = frontApp();
+  if (!appInfo) return null;
+  const candidates = [appInfo.name, appInfo.id]
+    .filter(Boolean)
+    .map((s) => String(s).toLowerCase());
+  for (const [key, profile] of Object.entries(profiles)) {
+    if (candidates.includes(key.toLowerCase())) return { key, profile };
+  }
+  return null;
+}
+function applyProfile(match) {
+  const nextKey = match ? match.key : "";
+  if (nextKey === lastProfileKey) return;
+  lastProfileKey = nextKey;
+  if (!overlay || overlay.isDestroyed()) return;
+  const p = match ? match.profile : null;
+  overlay.webContents.send("ui", {
+    pointerProfile: p?.pointerProfile ?? (config.pointerProfile || ""),
+    pointerColor: p?.pointerColor ?? (config.pointerColor || ""),
+    pointerSize: p?.pointerSize ?? (config.pointerSize || 34),
+    pointerGlideSpeed:
+      p?.pointerGlideSpeed ?? (config.pointerGlideSpeed || "glacial"),
+  });
 }
 async function runAiCommand(command) {
   const { action } = command;
+  applyProfile(activeProfile());
   const input =
     action === "click" ||
     action === "type" ||
@@ -3766,7 +3826,9 @@ async function runAiCommand(command) {
     action === "hotkey" ||
     action === "move" ||
     action === "drag" ||
-    action === "scroll";
+    action === "scroll" ||
+    action === "paste" ||
+    (action === "copy" && typeof command.text !== "string");
   if (input && !allowedApp())
     return { ok: false, error: "This app isn't allowed." };
   try {
@@ -3814,6 +3876,17 @@ async function runAiCommand(command) {
         if (!found) throw Error("Couldn’t find that on the screen.");
         return { ok: true, found: { x: found.x, y: found.y } };
       }
+      case "copy":
+        if (typeof command.text === "string") {
+          clipboard.writeText(command.text);
+          return { ok: true, text: command.text };
+        }
+        driver.press(mac ? "command+c" : "ctrl+c");
+        return { ok: true, text: clipboard.readText() };
+      case "paste":
+        if (typeof command.text === "string") clipboard.writeText(command.text);
+        driver.press(mac ? "command+v" : "ctrl+v");
+        return { ok: true };
       default:
         throw unknownAiCommand(action);
     }
@@ -3857,6 +3930,35 @@ ipcMain.handle("macro-delete", (event, name) => {
   refreshSettings();
   rebuildTrayMenu();
   return settings();
+});
+ipcMain.handle("macro-record-start", () => {
+  recordingMacro = [];
+  return { recording: true, count: 0 };
+});
+ipcMain.handle("macro-record-stop", (event, name) => {
+  const commands = recordingMacro || [];
+  recordingMacro = null;
+  if (typeof name === "string" && name.trim() && commands.length) {
+    const trimmed = name.trim();
+    const macros = { ...(config.macros || {}), [trimmed]: commands };
+    const next = { ...config, macros };
+    write(next);
+    refreshSettings();
+    rebuildTrayMenu();
+    return { recording: false, commands, saved: true };
+  }
+  return { recording: false, commands, saved: false };
+});
+ipcMain.handle("macro-record-status", () => ({
+  recording: Boolean(recordingMacro),
+  count: recordingMacro ? recordingMacro.length : 0,
+}));
+ipcMain.handle("clipboard-read", () => clipboard.readText());
+ipcMain.handle("clipboard-write", (event, text) => {
+  if (typeof text !== "string")
+    throw Error("Clipboard text must be a string.");
+  clipboard.writeText(text);
+  return { ok: true };
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
@@ -4559,6 +4661,10 @@ function cleanup() {
   setup?.close();
   stopSessionWatch();
   stopScheduleWatch();
+  powerMonitor.off("lock-screen", onScreenLock);
+}
+function onScreenLock() {
+  stop(tr("Screen locked."));
 }
 
 // Show a small count on the tray icon (macOS) and in the tooltip everywhere.
@@ -4750,6 +4856,7 @@ else
     createTray();
     startSessionWatch();
     startScheduleWatch();
+    powerMonitor.on("lock-screen", onScreenLock);
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
