@@ -2135,6 +2135,9 @@ function resolvePointerValues() {
       config.pointerGlideSpeed || (profile && profile.glideSpeed) || "glacial",
     pointerProfile: config.pointerProfile || "",
     pointerColor: config.pointerColor || "",
+    pointerShape: config.pointerShape || "arrow",
+    pointerSize: config.pointerSize || 34,
+    pointerOpacity: config.pointerOpacity ?? 1,
   };
 }
 const pointer = new Pointer({
@@ -2429,6 +2432,9 @@ async function showPointer({ x, y }, point, bounds, id) {
     pointerGlideSpeed,
     pointerProfile,
     pointerColor,
+    pointerShape,
+    pointerSize,
+    pointerOpacity,
   } = resolvePointerValues();
   sendMark(
     {
@@ -2442,6 +2448,9 @@ async function showPointer({ x, y }, point, bounds, id) {
       pointerGlideSpeed,
       pointerProfile,
       pointerColor,
+      pointerShape,
+      pointerSize,
+      pointerOpacity,
     },
     windows && point,
     bounds,
@@ -3710,6 +3719,42 @@ function checkRateLimit() {
   actionTimestamps.push(Date.now());
 }
 
+function showAiPointer(x, y) {
+  if (!overlay || overlay.isDestroyed()) return;
+  try {
+    const { bounds } = shared();
+    if (!bounds || !bounds.width || !bounds.height) return;
+    redraw?.leave();
+    clearTimeout(pointerTimer);
+    clearTimeout(clearMarks);
+    coverScreen();
+    if (!pointing && overlay.isVisible()) unseen?.leave();
+    pointing = true;
+    overlay.setContentProtection(true);
+    unseen?.show();
+    overlay.showInactive();
+    const values = resolvePointerValues();
+    const match = activeProfile();
+    if (match?.profile) {
+      if (match.profile.pointerProfile)
+        values.pointerProfile = match.profile.pointerProfile;
+      if (match.profile.pointerColor)
+        values.pointerColor = match.profile.pointerColor;
+      if (match.profile.pointerSize)
+        values.pointerSize = match.profile.pointerSize;
+      if (match.profile.pointerGlideSpeed)
+        values.pointerGlideSpeed = match.profile.pointerGlideSpeed;
+    }
+    const nx = (x - bounds.x) / bounds.width;
+    const ny = (y - bounds.y) / bounds.height;
+    sendMark(
+      { action: "pointer", x: nx, y: ny, slow: false, id: "ai", ...values },
+      windows ? { x, y } : null,
+      bounds,
+    );
+  } catch {}
+}
+
 async function runAiCommands(commands) {
   if (!commands.length) throw Error("No AI command.");
   for (const c of commands) checkAiCommand(c);
@@ -3727,6 +3772,7 @@ async function runAiCommands(commands) {
     results.push(result);
     if (!result.ok) break;
   }
+  restPointer();
   return { ok: results.every((r) => r.ok), results };
 }
 
@@ -3837,6 +3883,8 @@ async function runAiCommand(command) {
   try {
     switch (action) {
       case "click":
+        showAiPointer(command.x, command.y);
+        tapPointer("ai");
         driver.click(
           { x: command.x, y: command.y },
           command.button || "left",
@@ -3851,9 +3899,11 @@ async function runAiCommand(command) {
         driver.press(command.keys);
         return { ok: true };
       case "move":
+        showAiPointer(command.x, command.y);
         driver.move({ x: command.x, y: command.y });
         return { ok: true };
       case "drag":
+        showAiPointer(command.to.x, command.to.y);
         driver.drag(
           { x: command.from.x, y: command.from.y },
           { x: command.to.x, y: command.to.y },
