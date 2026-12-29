@@ -268,6 +268,7 @@ const korean = {
   "Sign-in cancelled.": "로그인이 취소되었습니다.",
   "Turn on Voice first.": "먼저 음성을 켜세요.",
   "That setting couldn’t be changed.": "이 설정을 변경할 수 없습니다.",
+  "AI takeover is turned off.": "AI 제어가 꺼져 있습니다.",
   "Opensky couldn’t see the screen.": "Opensky가 화면을 볼 수 없습니다.",
   "Opensky couldn’t see the screen. Check screen capture in Windows Settings.":
     "Opensky가 화면을 볼 수 없습니다. Windows 설정에서 화면 캡처를 확인하세요.",
@@ -536,6 +537,7 @@ const korean = {
   Shortcut: "단축키",
   "Not set": "설정되지 않음",
   "Show Opensky in": "Opensky 표시 위치",
+  "Show Opensky": "Opensky 표시",
   Both: "둘 다",
   "Open at login": "로그인할 때 열기",
   More: "더 보기",
@@ -948,6 +950,7 @@ const korean = {
   Working: "작업 중",
 
   "Quit Opensky": "Opensky 종료",
+  Quit: "종료",
   "Opensky · Sharing screen and microphone": "Opensky · 화면 및 마이크 공유 중",
   "Opensky · Listening": "Opensky · 듣는 중",
   "Opensky · Working": "Opensky · 작업 중",
@@ -1133,6 +1136,9 @@ const korean = {
   Red: "빨간색",
   Green: "초록색",
   Yellow: "노란색",
+  "AI agent can take over": "AI 에이전트 제어 허용",
+  "Lets an AI agent drive this computer through Opensky.":
+    "AI 에이전트가 Opensky를 통해 이 컴퓨터를 제어하도록 허용합니다.",
 };
 
 const simplifiedChinese = {
@@ -1365,6 +1371,7 @@ const simplifiedChinese = {
     "无法下载 ChatGPT 连接器。请检查网络连接。",
   "Turn on Voice first.": "请先打开语音。",
   "That setting couldn’t be changed.": "无法更改此设置。",
+  "AI takeover is turned off.": "AI 接管已关闭。",
   "Opensky couldn’t see the screen.": "Opensky 无法看到屏幕。",
   "Opensky couldn’t see the screen. Check screen capture in Windows Settings.":
     "Opensky 无法看到屏幕。请在 Windows 设置中检查屏幕捕获设置。",
@@ -1619,6 +1626,7 @@ const simplifiedChinese = {
   Shortcut: "快捷键",
   "Not set": "未设置",
   "Show Opensky in": "Opensky 显示在",
+  "Show Opensky": "显示 Opensky",
   Both: "两者",
   "Open at login": "登录时打开",
   More: "更多",
@@ -1972,6 +1980,7 @@ const simplifiedChinese = {
   Working: "正在处理",
 
   "Quit Opensky": "退出 Opensky",
+  Quit: "退出",
   "Opensky · Sharing screen and microphone": "Opensky · 正在共享屏幕和麦克风",
   "Opensky · Listening": "Opensky · 正在聆听",
   "Opensky · Working": "Opensky · 正在处理",
@@ -2220,6 +2229,9 @@ const simplifiedChinese = {
   Red: "红色",
   Green: "绿色",
   Yellow: "黄色",
+  "AI agent can take over": "允许 AI 代理接管",
+  "Lets an AI agent drive this computer through Opensky.":
+    "允许 AI 代理通过 Opensky 控制这台计算机。",
 };
 
 const traditionalChinese = {
@@ -2452,6 +2464,7 @@ const traditionalChinese = {
     "無法下載 ChatGPT 連接器。請檢查網路連線。",
   "Turn on Voice first.": "請先開啟語音。",
   "That setting couldn’t be changed.": "無法更改此設定。",
+  "AI takeover is turned off.": "AI 接管已關閉。",
   "Opensky couldn’t see the screen.": "Opensky 無法看到螢幕。",
   "Opensky couldn’t see the screen. Check screen capture in Windows Settings.":
     "Opensky 無法看到螢幕。請在 Windows 設定中檢查螢幕擷取設定。",
@@ -2706,6 +2719,7 @@ const traditionalChinese = {
   Shortcut: "快速鍵",
   "Not set": "未設定",
   "Show Opensky in": "Opensky 顯示位置",
+  "Show Opensky": "顯示 Opensky",
   Both: "兩者",
   "Open at login": "登入時開啟",
   More: "更多",
@@ -3060,6 +3074,7 @@ const traditionalChinese = {
   Working: "正在處理",
 
   "Quit Opensky": "結束 Opensky",
+  Quit: "結束",
   "Opensky · Sharing screen and microphone": "Opensky · 正在分享螢幕與麥克風",
   "Opensky · Listening": "Opensky · 正在聆聽",
   "Opensky · Working": "Opensky · 正在處理",
@@ -3308,6 +3323,9 @@ const traditionalChinese = {
   Red: "紅色",
   Green: "綠色",
   Yellow: "黃色",
+  "AI agent can take over": "允許 AI 代理接管",
+  "Lets an AI agent drive this computer through Opensky.":
+    "允許 AI 代理透過 Opensky 控制這台電腦。",
 };
 
 const translations = {

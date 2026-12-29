@@ -47,7 +47,7 @@ const peaks = new Map(); // id -> { el, trail: [], x, y, raf: number }
 // Total tail dots across every pointer. A global budget keeps many
 // simultaneous pointers from flooding the DOM.
 let tailCount = 0;
-const tailBudget = 200;
+const tailBudget = 400;
 const reducedMotion = () =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 const eyeSizes = {
@@ -57,14 +57,14 @@ const eyeSizes = {
 };
 const tailConfigs = {
   off: null,
-  short: { cap: 16, maxDots: 10, fadeMs: 700, spacing: 14, maxSize: 6 },
-  long: { cap: 40, maxDots: 28, fadeMs: 1400, spacing: 9, maxSize: 8 },
-  extra: { cap: 70, maxDots: 48, fadeMs: 2200, spacing: 6, maxSize: 10 },
+  short: { cap: 24, maxDots: 14, fadeMs: 900, spacing: 12, maxSize: 7 },
+  long: { cap: 56, maxDots: 36, fadeMs: 1800, spacing: 7, maxSize: 9 },
+  extra: { cap: 96, maxDots: 64, fadeMs: 2600, spacing: 5, maxSize: 11 },
 };
 // Pointer profiles bundle eye size, tail length and glide speed into one pick.
 // main.js resolves the active profile into the step before it reaches here.
 const pointerProfiles = {
-  presenter: { eyeSize: "large", tailLength: "extra", glideSpeed: "slow" },
+  presenter: { eyeSize: "large", tailLength: "extra", glideSpeed: "glacial" },
   precision: { eyeSize: "small", tailLength: "short", glideSpeed: "fast" },
   gaming: { eyeSize: "medium", tailLength: "long", glideSpeed: "medium" },
   minimal: { eyeSize: "small", tailLength: "off", glideSpeed: "fast" },
@@ -265,7 +265,11 @@ function drawPointer(step, pixel, id) {
   // Interpolate a fading tail along the path while gliding.
   if (tailCfg && !reducedMotion()) {
     const dist = Math.hypot(x - px, y - py);
-    if (resolved.slow || dist >= 16) {
+    if (
+      resolved.slow ||
+      resolved.pointerGlideSpeed === "glacial" ||
+      dist >= 16
+    ) {
       const count = Math.min(
         tailCfg.maxDots,
         Math.max(4, Math.floor(dist / tailCfg.spacing)),
@@ -290,10 +294,10 @@ function buildPointerMark(step) {
   const html =
     '<svg viewBox="12 20 102 80" overflow="visible">' +
     '<path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/>' +
-    '<circle class="pointer-eye" cx="56" cy="54" r="6"/>' +
-    '<circle class="pointer-eye" cx="72" cy="54" r="6"/>' +
-    '<circle class="pointer-pupil" cx="57" cy="52" r="2.6"/>' +
-    '<circle class="pointer-pupil" cx="73" cy="52" r="2.6"/>' +
+    '<circle class="pointer-eye" cx="56" cy="54" r="9"/>' +
+    '<circle class="pointer-eye" cx="72" cy="54" r="9"/>' +
+    '<circle class="pointer-pupil" cx="57" cy="52" r="3.5"/>' +
+    '<circle class="pointer-pupil" cx="73" cy="52" r="3.5"/>' +
     "</svg>";
   return { html, color: step.pointerColor || null };
 }

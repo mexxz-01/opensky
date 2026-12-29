@@ -726,6 +726,12 @@ const pages = {
           quietly((value) => set("pointerColor", value || undefined)),
         ),
       ),
+      toggles(
+        tr("AI agent can take over"),
+        tr("Lets an AI agent drive this computer through Opensky."),
+        prefs.aiTakeover,
+        attempt((on) => set("aiTakeover", on)),
+      ),
       prefs.controlNames &&
         toggles(
           tr("Share button names"),

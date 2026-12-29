@@ -1,6 +1,8 @@
 const {
   app,
   BrowserWindow,
+  Tray,
+  Menu,
   globalShortcut,
   ipcMain,
   screen,
@@ -270,6 +272,7 @@ const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
 let bar,
   overlay,
+  tray,
   presence,
   setup,
   hotkey,
@@ -3649,6 +3652,47 @@ ipcMain.on("hide", () => {
   stop();
   if (!bar.isDestroyed()) hideBar();
 });
+// AI agent takeover: when the person turns it on in Settings, an AI agent
+// can drive this computer through Opensky's own input path. Every command
+// goes through the same driver as the bar, so the same guards apply.
+ipcMain.handle("ai-command", async (event, command) => {
+  if (!config.aiTakeover) throw Error("AI takeover is turned off.");
+  const { action } = command;
+  try {
+    switch (action) {
+      case "click":
+        driver.click(
+          { x: command.x, y: command.y },
+          command.button || "left",
+          command.count || 1,
+        );
+        break;
+      case "type":
+        driver.type(command.text);
+        break;
+      case "press":
+        driver.press(command.keys);
+        break;
+      case "move":
+        driver.move({ x: command.x, y: command.y });
+        break;
+      case "drag":
+        driver.drag(
+          { x: command.from.x, y: command.from.y },
+          { x: command.to.x, y: command.to.y },
+        );
+        break;
+      case "scroll":
+        driver.scroll(command.dy);
+        break;
+      default:
+        throw Error("Unknown AI command: " + action);
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+});
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
@@ -4349,6 +4393,36 @@ function cleanup() {
   onDevice?.close();
   setup?.close();
 }
+
+// Tray icon: keeps Opensky running in the background without a window.
+// The person brings the bar back from the tray menu or their shortcut.
+function createTray() {
+  const icon = nativeImage.createFromPath(
+    path.join(__dirname, "..", "assets", "tray.png"),
+  );
+  if (icon.isEmpty()) return;
+  tray = new Tray(icon);
+  const template = [
+    {
+      label: tr("Show Opensky"),
+      click: () => open(),
+    },
+    {
+      label: tr("Settings…"),
+      click: () => choose("settings"),
+    },
+    { type: "separator" },
+    {
+      label: tr("Quit"),
+      click: () => app.quit(),
+    },
+  ];
+  const menu = Menu.buildFromTemplate(template);
+  tray.setContextMenu(menu);
+  tray.setToolTip("Opensky — desktop control");
+  tray.on("click", () => open());
+}
+
 if (
   !app.requestSingleInstanceLock({ waylandOnly }) ||
   process.argv.includes("--stop")
@@ -4390,6 +4464,7 @@ else
       }
     }
     packagedWhisper();
+    createTray();
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
@@ -4559,7 +4634,15 @@ else
     });
     bar.on("closed", () => {
       cleanup();
-      app.quit();
+      if (!tray) app.quit();
+    });
+    bar.on("close", (event) => {
+      // Close to the tray instead of quitting, so Opensky keeps running
+      // in the background and the shortcut still brings it back.
+      if (tray) {
+        event.preventDefault();
+        bar.hide();
+      }
     });
   });
 app.on("will-quit", () => {

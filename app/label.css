@@ -115,6 +115,10 @@
 /* A custom theme color overrides the accent on the pointer path. */
 .pointer path {
   fill: var(--pointer-color, var(--color-accent));
+  fill-opacity: 0.82;
+  stroke: var(--color-primary);
+  stroke-linejoin: round;
+  stroke-width: 7;
 }
 .pointer.slow {
   transition-duration: 950ms;
@@ -136,7 +140,7 @@
   stroke: none;
 }
 .pointer-pupil {
-  fill: var(--color-text);
+  fill: var(--pointer-color, var(--color-accent));
   stroke: none;
 }
 .pointer-tail {
@@ -171,13 +175,6 @@
 }
 .pointer.tap svg {
   animation: tap var(--motion-quick);
-}
-.pointer path {
-  fill: var(--color-accent);
-  fill-opacity: 0.82;
-  stroke: var(--color-primary);
-  stroke-linejoin: round;
-  stroke-width: 7;
 }
 @keyframes pointer-fade {
   from {

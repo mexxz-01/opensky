@@ -186,6 +186,7 @@
       "oneClick": true,
       "perMachine": true,
       "packElevateHelper": true,
+      "runAfterInstall": true,
       "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
     }
   },
