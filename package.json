@@ -184,8 +184,8 @@
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false,
-      "packElevateHelper": false,
+      "perMachine": true,
+      "packElevateHelper": true,
       "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
     }
   },
