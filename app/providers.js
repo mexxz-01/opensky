@@ -24,6 +24,7 @@ const names = {
   api: "OpenAI",
   vercel: "Vercel AI Gateway",
   deepseek: "DeepSeek",
+  nvidia: "NVIDIA",
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
@@ -37,6 +38,7 @@ const slots = {
   api: "secret",
   vercel: "gatewaySecret",
   deepseek: "deepseekSecret",
+  nvidia: "nvidiaSecret",
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
@@ -49,6 +51,7 @@ const variables = {
   api: "OPENAI_API_KEY",
   vercel: "AI_GATEWAY_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
+  nvidia: "NVIDIA_API_KEY",
   custom: "OPENSKY_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
@@ -83,6 +86,7 @@ const defaults = {
   api: "gpt-realtime-2.1",
   vercel: "openai/gpt-6.1-terra",
   deepseek: "deepseek-flash",
+  nvidia: "meta/llama-3.2-90b-vision-instruct",
   custom: "",
   openrouter: "openai/gpt-6.1-terra",
   trustedrouter: "anthropic/claude-haiku-5.5",
@@ -104,6 +108,7 @@ function availableKey(config, env = process.env) {
     "vercel",
     "deepseek",
     "trustedrouter",
+    "nvidia",
   ].find((id) => env[variables[id]] || config[slots[id]]);
 }
 function modelSettings(config, env = process.env) {
@@ -244,6 +249,10 @@ function saveConfig(config, prefs, storage, env = process.env) {
         throw Error("Choose Vercel AI Gateway for this key.");
       if (id === "vercel" && /^(sk-|AIza|AQ\.|vcp_)/.test(key))
         throw Error("Use a Vercel AI Gateway API key.");
+      if (id !== "nvidia" && id !== "custom" && key.startsWith("nvapi-"))
+        throw Error("Choose NVIDIA for this key.");
+      if (id === "nvidia" && !key.startsWith("nvapi-"))
+        throw Error("Use an NVIDIA key beginning with nvapi-.");
       if (
         ["openai", "api", "deepseek", "trustedrouter"].includes(id) &&
         key.startsWith("sk-or-")

@@ -138,9 +138,34 @@ const services = [
       },
     ],
   },
+  {
+    name: "NVIDIA",
+    key: /^nvapi-/,
+    keyPage: "nvidia",
+    models: [
+      {
+        connection: "nvidia",
+        id: "meta/llama-3.2-90b-vision-instruct",
+        name: "Llama 3.2 90B Vision",
+        detail: terra,
+      },
+      {
+        connection: "nvidia",
+        id: "meta/llama-3.2-11b-vision-instruct",
+        name: "Llama 3.2 11B Vision",
+        detail: "Smaller, faster vision model on NVIDIA NIM.",
+      },
+    ],
+  },
 ];
 // Services whose whole catalogue can be browsed one level down.
-const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
+const browsable = [
+  "openrouter",
+  "vercel",
+  "deepseek",
+  "trustedrouter",
+  "nvidia",
+];
 const chatModels = [
   {
     id: "gpt-6.1-terra",

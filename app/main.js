@@ -70,6 +70,7 @@ const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
+const { Nvidia, nvidiaModels } = require("./nvidia");
 const {
   ready,
   whisperReady,
@@ -1309,6 +1310,8 @@ handle("models", async () => {
     vercel: gatewayModels,
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
+    nvidia: async () =>
+      nvidiaModels(readKey("nvidia", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
@@ -3374,6 +3377,7 @@ function connect() {
     trustedrouter: TrustedRouter,
     vercel: Vercel,
     deepseek: DeepSeek,
+    nvidia: Nvidia,
     custom: CustomGateway,
   }[mode];
   let settled;
@@ -3652,6 +3656,7 @@ const links = {
   vercel:
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
+  nvidia: "https://build.nvidia.com/settings/api-keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
   voiceGuide:
     "https://github.com/saadkamal/opensky/blob/main/docs/local.md#add-voice-with-whisper",

@@ -1,4 +1,10 @@
 const korean = {
+  "Smaller, faster vision model on NVIDIA NIM.":
+    "NVIDIA NIM의 더 작고 빠른 비전 모델.",
+  "NVIDIA model list unavailable.": "NVIDIA 모델 목록을 가져올 수 없습니다.",
+  "Choose NVIDIA for this key.": "이 키를 사용하려면 NVIDIA를 선택하세요.",
+  "Use an NVIDIA key beginning with nvapi-.":
+    "nvapi-로 시작하는 NVIDIA API 키를 사용하세요.",
   "Screen locked.": "화면이 잠겼습니다.",
   "Rate limit": "속도 제한",
   "Max {count} AI actions per minute.": "분당 최대 {count}개의 AI 작업.",
@@ -1227,6 +1233,12 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Smaller, faster vision model on NVIDIA NIM.":
+    "NVIDIA NIM 上更小、更快的视觉模型。",
+  "NVIDIA model list unavailable.": "无法获取 NVIDIA 的模型列表。",
+  "Choose NVIDIA for this key.": "请为此密钥选择 NVIDIA。",
+  "Use an NVIDIA key beginning with nvapi-.":
+    "请使用以 nvapi- 开头的 NVIDIA API 密钥。",
   "Screen locked.": "屏幕已锁定。",
   "Rate limit": "速率限制",
   "Max {count} AI actions per minute.": "每分钟最多 {count} 次 AI 操作。",
@@ -2399,6 +2411,12 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Smaller, faster vision model on NVIDIA NIM.":
+    "NVIDIA NIM 上更小、更快的視覺模型。",
+  "NVIDIA model list unavailable.": "無法取得 NVIDIA 的模型清單。",
+  "Choose NVIDIA for this key.": "請為此金鑰選擇 NVIDIA。",
+  "Use an NVIDIA key beginning with nvapi-.":
+    "請使用以 nvapi- 開頭的 NVIDIA API 金鑰。",
   "Screen locked.": "螢幕已鎖定。",
   "Rate limit": "速率限制",
   "Max {count} AI actions per minute.": "每分鐘最多 {count} 次 AI 操作。",
