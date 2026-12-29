@@ -35,6 +35,12 @@ contextBridge.exposeInMainWorld("sky", {
         "openLink",
         "openSetup",
         "ai-command",
+        "command-log",
+        "foregroundApp",
+        "macro-list",
+        "macro-save",
+        "macro-play",
+        "macro-delete",
       ].includes(name)
     )
       return ipc.invoke(name, ...args);

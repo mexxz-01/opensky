@@ -160,7 +160,23 @@
   overflow: visible;
   transform: rotate(-38deg);
   transform-origin: 50% 20%;
-  width: 34px;
+  width: var(--pointer-size, 34px);
+  height: var(--pointer-size, 34px);
+}
+/* Dot is a filled circle — center it on the tip. */
+.pointer.shape-dot svg {
+  transform: none;
+  transform-origin: 50% 50%;
+}
+/* Crosshair centers on the tip. */
+.pointer.shape-crosshair svg {
+  transform: none;
+  transform-origin: 50% 50%;
+}
+/* Ring centers on the tip. */
+.pointer.shape-ring svg {
+  transform: none;
+  transform-origin: 50% 50%;
 }
 /* The outer edge of the curved peak is at (68.43, 23.23) in the SVG.
    Rotate and press around that same point in the 34px drawing. */

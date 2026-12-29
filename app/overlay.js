@@ -50,6 +50,15 @@ let tailCount = 0;
 const tailBudget = 400;
 const reducedMotion = () =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+// Set a CSS custom property, falling back to a plain style assignment so tests
+// and stubs without a real CSSStyleDeclaration still work.
+const setStyleProp = (el, name, value) => {
+  try {
+    el.style.setProperty(name, value);
+  } catch {
+    el.style[name] = value;
+  }
+};
 const eyeSizes = {
   small: { eye: 4.5, pupil: 1.9 },
   medium: { eye: 6, pupil: 2.6 },
@@ -234,13 +243,11 @@ function drawPointer(step, pixel, id) {
       tailCfg: null,
       tailColor: null,
     };
-    // Build the pointer mark. A custom SVG path or image URL overrides the
-    // built-in arrow.
     const mark = buildPointerMark(resolved);
     peak.el.innerHTML = mark.html;
     peak.el.className = "pointer";
     if (mark.color) {
-      peak.el.style.setProperty("--pointer-color", mark.color);
+      setStyleProp(peak.el, "--pointer-color", mark.color);
       peak.tailColor = mark.color;
     }
     document.body.append(peak.el);
@@ -260,7 +267,15 @@ function drawPointer(step, pixel, id) {
   const tailCfg = tailConfigs[tailKey];
   peak.tailCfg = tailCfg || null;
   peak.el.className =
-    "pointer glide-" + glideKey + (resolved.slow ? " slow" : "");
+    "pointer glide-" +
+    glideKey +
+    (resolved.slow ? " slow" : "") +
+    " shape-" +
+    resolved.pointerShape;
+  setStyleProp(peak.el, "--pointer-size", (resolved.pointerSize || 34) + "px");
+  peak.el.style.opacity = String(
+    resolved.pointerOpacity == null ? 1 : resolved.pointerOpacity,
+  );
   peak.el.style.transform = at;
   // Interpolate a fading tail along the path while gliding.
   if (tailCfg && !reducedMotion()) {
@@ -291,13 +306,38 @@ function drawPointer(step, pixel, id) {
   }
 }
 function buildPointerMark(step) {
+  const shape = step.pointerShape || "arrow";
+  const size = step.pointerSize || 34;
+  // Scale the SVG viewBox by the requested size relative to the 34px default.
+  const scale = size / 34;
+  const viewBox = `12 20 ${102 * scale} ${80 * scale}`;
+  let path, eyes;
+  if (shape === "dot") {
+    path = '<circle cx="50" cy="50" r="20"/>';
+    eyes = "";
+  } else if (shape === "crosshair") {
+    path =
+      '<line x1="40" y1="50" x2="60" y2="50" stroke-width="3"/>' +
+      '<line x1="50" y1="40" x2="50" y2="60" stroke-width="3"/>';
+    eyes = "";
+  } else if (shape === "ring") {
+    path = '<circle cx="50" cy="50" r="18" fill="none" stroke-width="4"/>';
+    eyes = "";
+  } else {
+    // Default arrow.
+    path = '<path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/>';
+    eyes =
+      '<circle class="pointer-eye" cx="56" cy="54" r="9"/>' +
+      '<circle class="pointer-eye" cx="72" cy="54" r="9"/>' +
+      '<circle class="pointer-pupil" cx="57" cy="52" r="3.5"/>' +
+      '<circle class="pointer-pupil" cx="73" cy="52" r="3.5"/>';
+  }
   const html =
-    '<svg viewBox="12 20 102 80" overflow="visible">' +
-    '<path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/>' +
-    '<circle class="pointer-eye" cx="56" cy="54" r="9"/>' +
-    '<circle class="pointer-eye" cx="72" cy="54" r="9"/>' +
-    '<circle class="pointer-pupil" cx="57" cy="52" r="3.5"/>' +
-    '<circle class="pointer-pupil" cx="73" cy="52" r="3.5"/>' +
+    '<svg viewBox="' +
+    viewBox +
+    '" overflow="visible">' +
+    path +
+    eyes +
     "</svg>";
   return { html, color: step.pointerColor || null };
 }

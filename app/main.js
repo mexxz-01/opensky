@@ -161,7 +161,7 @@ const { bringForward } = require("./controls/forward-mac");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { clickPatch, pointTarget } = require("./controls/map");
-const { closeLabelWorker } = require("./pointing");
+const { closeLabelWorker, readLabel } = require("./pointing");
 const { isWorkflow, managesWorkflows, workflow } = require("./workflows");
 const { learningCommand, WorkflowLesson } = require("./workflow-learning");
 const {
@@ -287,7 +287,11 @@ let bar,
   idleTimer,
   waiting = false, // Somebody needs the AI's answer.
   clearMarks,
-  stopActiveWatch;
+  stopActiveWatch,
+  badgeCount = 0,
+  commandLog = [],
+  sessionWatch,
+  scheduleWatch;
 // A custom port means someone runs their own speech server.
 let whisper = null;
 const packagedPrograms = (name) =>
@@ -904,6 +908,9 @@ function change(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
+  if (name === "sessionTimeout" || name === "sessionTimeoutMinutes")
+    startSessionWatch();
+  if (name === "aiTakeover" || name === "sessionTimeout") rebuildTrayMenu();
   // These shape a session, so the next request starts a new one.
   if (
     [
@@ -957,6 +964,12 @@ function settings() {
     pointerGlideSpeed: config.pointerGlideSpeed || "glacial",
     pointerProfile: config.pointerProfile || "",
     pointerColor: config.pointerColor || "",
+    logCommands: !!config.logCommands,
+    sessionTimeout: !!config.sessionTimeout,
+    sessionTimeoutMinutes: config.sessionTimeoutMinutes || 30,
+    allowedApps: config.allowedApps || [],
+    macros: config.macros || {},
+    schedule: config.schedule || [],
     reviewMode: reviewMode(),
     shareControls: namesShared(),
     // Only these desktops can name their buttons, and not every AI gets them.
@@ -3657,7 +3670,104 @@ ipcMain.on("hide", () => {
 // goes through the same driver as the bar, so the same guards apply.
 ipcMain.handle("ai-command", async (event, command) => {
   if (!config.aiTakeover) throw Error("AI takeover is turned off.");
+  const commands = Array.isArray(command) ? command : [command];
+  return runAiCommands(commands);
+});
+
+// Run a batch of AI commands: validate every step before the first action,
+// then run them in order. A failed step stops the rest instead of continuing.
+async function runAiCommands(commands) {
+  if (!commands.length) throw Error("No AI command.");
+  for (const c of commands) checkAiCommand(c);
+  const results = [];
+  for (const c of commands) {
+    const result = await runAiCommand(c);
+    logCommand(c.action, result.ok, result.error && Error(result.error));
+    results.push(result);
+    if (!result.ok) break;
+  }
+  return { ok: results.every((r) => r.ok), results };
+}
+
+// What an AI agent may run while takeover is on. A single command, or a batch
+// run in order: everything is validated before the first action, and a failed
+// step stops the rest instead of running on anyway.
+const aiCommandKinds = [
+  "click",
+  "type",
+  "press",
+  "hotkey",
+  "move",
+  "drag",
+  "scroll",
+  "wait",
+  "screenshot",
+  "find",
+];
+function unknownAiCommand(name) {
+  return Error("Unknown AI command: " + name);
+}
+function checkAiCommand(command) {
+  if (!command || typeof command !== "object" || Array.isArray(command))
+    throw Error("AI command isn’t a command.");
   const { action } = command;
+  if (!aiCommandKinds.includes(action)) throw unknownAiCommand(action);
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  const point = (where) =>
+    where && typeof where === "object" && num(where.x) && num(where.y);
+  switch (action) {
+    case "click":
+      if (!point(command)) throw Error("AI click needs a position.");
+      if (command.button && !["left", "right"].includes(command.button))
+        throw Error("Bad mouse button.");
+      if (
+        command.count !== undefined &&
+        command.count !== 1 &&
+        command.count !== 2
+      )
+        throw Error("Bad click count.");
+      break;
+    case "type":
+      if (typeof command.text !== "string")
+        throw Error("AI typing needs text.");
+      break;
+    case "press":
+    case "hotkey":
+      if (typeof command.keys !== "string" || !command.keys)
+        throw Error("AI hotkey needs keys.");
+      break;
+    case "move":
+      if (!point(command)) throw Error("AI move needs a position.");
+      break;
+    case "drag":
+      if (!point(command.from)) throw Error("AI drag needs a start.");
+      if (!point(command.to)) throw Error("AI drag needs a destination.");
+      break;
+    case "scroll":
+      if (!num(command.dy)) throw Error("AI scroll needs a distance.");
+      break;
+    case "wait":
+      if (!num(command.ms) || command.ms < 0 || command.ms > 60000)
+        throw Error("Bad wait.");
+      break;
+    case "find":
+      if (typeof command.text !== "string" || !command.text)
+        throw Error("AI find needs text.");
+      break;
+  }
+}
+async function runAiCommand(command) {
+  const { action } = command;
+  const input =
+    action === "click" ||
+    action === "type" ||
+    action === "press" ||
+    action === "hotkey" ||
+    action === "move" ||
+    action === "drag" ||
+    action === "scroll";
+  if (input && !allowedApp())
+    return { ok: false, error: "This app isn't allowed." };
   try {
     switch (action) {
       case "click":
@@ -3666,32 +3776,82 @@ ipcMain.handle("ai-command", async (event, command) => {
           command.button || "left",
           command.count || 1,
         );
-        break;
+        return { ok: true };
       case "type":
         driver.type(command.text);
-        break;
+        return { ok: true };
       case "press":
+      case "hotkey":
         driver.press(command.keys);
-        break;
+        return { ok: true };
       case "move":
         driver.move({ x: command.x, y: command.y });
-        break;
+        return { ok: true };
       case "drag":
         driver.drag(
           { x: command.from.x, y: command.from.y },
           { x: command.to.x, y: command.to.y },
         );
-        break;
+        return { ok: true };
       case "scroll":
         driver.scroll(command.dy);
-        break;
+        return { ok: true };
+      case "wait":
+        await delay(command.ms);
+        return { ok: true };
+      case "screenshot": {
+        const img = await capture(guard.signal);
+        return { ok: true, screenshot: jpeg(img) };
+      }
+      case "find": {
+        const img = await capture(guard.signal);
+        const found = await readLabel(
+          img.toDataURL(),
+          command.text,
+          guard.signal,
+        );
+        if (!found) throw Error("Couldn’t find that on the screen.");
+        return { ok: true, found: { x: found.x, y: found.y } };
+      }
       default:
-        throw Error("Unknown AI command: " + action);
+        throw unknownAiCommand(action);
     }
-    return { ok: true };
   } catch (error) {
     return { ok: false, error: error.message };
   }
+}
+ipcMain.handle("command-log", () => commandLog);
+ipcMain.handle("foregroundApp", () => frontApp());
+ipcMain.handle("macro-list", () => Object.keys(config.macros || {}));
+ipcMain.handle("macro-save", (event, name, commands) => {
+  if (typeof name !== "string" || !name) throw Error("Macro name is required.");
+  if (!Array.isArray(commands) || !commands.length)
+    throw Error("A macro needs at least one action.");
+  for (const c of commands) checkAiCommand(c);
+  const macros = { ...(config.macros || {}) };
+  if (Object.hasOwn(macros, name)) throw Error("Macro already exists.");
+  macros[name] = commands;
+  const next = { ...config, macros };
+  write(next);
+  refreshSettings();
+  rebuildTrayMenu();
+  return settings();
+});
+ipcMain.handle("macro-play", async (event, name) => {
+  if (!config.aiTakeover) throw Error("AI takeover is turned off.");
+  const macro = (config.macros || {})[name];
+  if (!macro) throw Error("Macro not found.");
+  return runAiCommands(macro);
+});
+ipcMain.handle("macro-delete", (event, name) => {
+  const macros = { ...(config.macros || {}) };
+  if (!Object.hasOwn(macros, name)) throw Error("Macro not found.");
+  delete macros[name];
+  const next = { ...config, macros };
+  write(next);
+  refreshSettings();
+  rebuildTrayMenu();
+  return settings();
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
@@ -4394,6 +4554,109 @@ function cleanup() {
   setup?.close();
 }
 
+// Show a small count on the tray icon (macOS) and in the tooltip everywhere.
+function setBadge(count) {
+  badgeCount = count;
+  if (!tray) return;
+  try {
+    if (typeof tray.setBadge === "function")
+      tray.setBadge(count > 0 ? String(count) : "");
+  } catch {}
+  tray.setToolTip(
+    count > 0 ? `Opensky — ${count}` : "Opensky — desktop control",
+  );
+}
+
+// Keep a short ring buffer of the actions Opensky ran, for the Log commands page.
+function logCommand(action, ok, error) {
+  if (!config.logCommands) return;
+  commandLog.push({
+    time: Date.now(),
+    action,
+    ok,
+    error: error ? String(error) : undefined,
+  });
+  if (commandLog.length > 200) commandLog.shift();
+  setBadge(commandLog.length);
+}
+
+// Whether the AI may drive the app that is in front right now.
+function allowedApp() {
+  const allowed = config.allowedApps;
+  if (!allowed || !allowed.length) return true;
+  const app = frontApp();
+  return Boolean(
+    app && (allowed.includes(app.id) || allowed.includes(app.name)),
+  );
+}
+
+// Rebuild the tray menu so it reflects whether AI takeover and session
+// timeout are on, and so the person can always get back to the bar.
+function rebuildTrayMenu() {
+  if (!tray) return;
+  const items = [
+    { label: tr("Show Opensky"), click: () => open() },
+    { label: tr("Settings…"), click: () => choose("settings") },
+    {
+      label: config.aiTakeover ? tr("AI takeover: on") : tr("AI takeover: off"),
+      enabled: false,
+    },
+    {
+      label: config.sessionTimeout
+        ? tr("Session timeout: on")
+        : tr("Session timeout: off"),
+      enabled: false,
+    },
+    { type: "separator" },
+    { label: tr("Quit"), click: () => app.quit() },
+  ];
+  tray.setContextMenu(Menu.buildFromTemplate(items));
+  setBadge(badgeCount);
+}
+
+// Watch for idle time and stop Opensky's session when the timeout is reached.
+function startSessionWatch() {
+  stopSessionWatch();
+  if (!config.sessionTimeout) return;
+  const minutes = config.sessionTimeoutMinutes || 30;
+  const idle = idleSince({ seconds: () => powerMonitor.getSystemIdleTime() });
+  sessionWatch = setInterval(async () => {
+    try {
+      if (await idle(minutes * 60)) {
+        stop(tr("Session timed out."));
+        setBadge(0);
+      }
+    } catch {}
+  }, 30000);
+}
+function stopSessionWatch() {
+  if (sessionWatch) clearInterval(sessionWatch);
+  sessionWatch = null;
+}
+
+// Fire any scheduled macros whose time has come.
+function startScheduleWatch() {
+  stopScheduleWatch();
+  scheduleWatch = setInterval(async () => {
+    const now = Date.now();
+    let dirty = false;
+    for (const job of config.schedule || []) {
+      if (job.done || job.at > now) continue;
+      job.done = true;
+      dirty = true;
+      try {
+        const macro = (config.macros || {})[job.macro];
+        if (macro) await runAiCommands(macro);
+      } catch {}
+    }
+    if (dirty) write(config);
+  }, 60000);
+}
+function stopScheduleWatch() {
+  if (scheduleWatch) clearInterval(scheduleWatch);
+  scheduleWatch = null;
+}
+
 // Tray icon: keeps Opensky running in the background without a window.
 // The person brings the bar back from the tray menu or their shortcut.
 function createTray() {
@@ -4402,24 +4665,7 @@ function createTray() {
   );
   if (icon.isEmpty()) return;
   tray = new Tray(icon);
-  const template = [
-    {
-      label: tr("Show Opensky"),
-      click: () => open(),
-    },
-    {
-      label: tr("Settings…"),
-      click: () => choose("settings"),
-    },
-    { type: "separator" },
-    {
-      label: tr("Quit"),
-      click: () => app.quit(),
-    },
-  ];
-  const menu = Menu.buildFromTemplate(template);
-  tray.setContextMenu(menu);
-  tray.setToolTip("Opensky — desktop control");
+  rebuildTrayMenu();
   tray.on("click", () => open());
 }
 
@@ -4465,6 +4711,8 @@ else
     }
     packagedWhisper();
     createTray();
+    startSessionWatch();
+    startScheduleWatch();
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };

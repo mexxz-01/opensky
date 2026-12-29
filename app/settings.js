@@ -726,6 +726,49 @@ const pages = {
           quietly((value) => set("pointerColor", value || undefined)),
         ),
       ),
+      row(
+        tr("Pointer shape"),
+        "",
+        segments(
+          tr("Pointer shape"),
+          [
+            ["arrow", tr("Arrow")],
+            ["dot", tr("Dot")],
+            ["crosshair", tr("Crosshair")],
+            ["ring", tr("Ring")],
+          ],
+          prefs.pointerShape || "arrow",
+          quietly((value) => set("pointerShape", value || "arrow")),
+        ),
+      ),
+      row(
+        tr("Pointer size"),
+        "",
+        segments(
+          tr("Pointer size"),
+          [
+            ["24", tr("Small")],
+            ["34", tr("Medium")],
+            ["48", tr("Large")],
+          ],
+          String(prefs.pointerSize || 34),
+          quietly((value) => set("pointerSize", Number(value))),
+        ),
+      ),
+      row(
+        tr("Pointer opacity"),
+        "",
+        segments(
+          tr("Pointer opacity"),
+          [
+            ["1", tr("Solid")],
+            ["0.7", tr("Faint")],
+            ["0.4", tr("Very faint")],
+          ],
+          String(prefs.pointerOpacity ?? 1),
+          quietly((value) => set("pointerOpacity", Number(value))),
+        ),
+      ),
       toggles(
         tr("AI agent can take over"),
         tr("Lets an AI agent drive this computer through Opensky."),
@@ -739,6 +782,52 @@ const pages = {
           prefs.shareControls,
           attempt((on) => set("shareControls", on)),
         ),
+      toggles(
+        tr("Log commands"),
+        tr("Keep a list of the actions Opensky runs."),
+        prefs.logCommands,
+        attempt((on) => set("logCommands", on)),
+      ),
+      toggles(
+        tr("Allowed apps"),
+        tr("Only let the AI control these apps."),
+        prefs.allowedApps?.length > 0,
+        attempt((on) =>
+          set("allowedApps", on ? (prefs.allowedApps || []).slice() : []),
+        ),
+      ),
+      toggles(
+        tr("Session timeout"),
+        tr("Stop after {minutes} minutes idle.", {
+          minutes: prefs.sessionTimeoutMinutes || 30,
+        }),
+        prefs.sessionTimeout,
+        attempt((on) => set("sessionTimeout", on)),
+      ),
+      prefs.sessionTimeout &&
+        row(
+          tr("Session timeout"),
+          tr("{minutes} minutes", {
+            minutes: prefs.sessionTimeoutMinutes || 30,
+          }),
+          segments(
+            tr("Session timeout"),
+            [
+              ["5", tr("5 minutes")],
+              ["15", tr("15 minutes")],
+              ["30", tr("30 minutes")],
+              ["60", tr("1 hour")],
+            ],
+            String(prefs.sessionTimeoutMinutes || 30),
+            attempt((value) => set("sessionTimeoutMinutes", Number(value))),
+          ),
+        ),
+      opens(
+        tr("Allowed apps"),
+        tr("Choose which apps the AI may control."),
+        () => go("allowedApps"),
+      ),
+      opens(tr("Macros"), tr("Record and replay actions."), () => go("macros")),
       section("updates", tr("Updates"), ""),
       opens(tr("Set up again"), "", () =>
         sky.invoke("openSetup", "welcome").catch(fail),
@@ -816,6 +905,99 @@ const pages = {
       ),
     ];
   },
+  allowedApps() {
+    const list = prefs.allowedApps || [];
+    const input = h("input.find", {
+      placeholder: tr("App name, e.g. Brave"),
+      "aria-label": tr("App name"),
+    });
+    const items = list.map((app) =>
+      h(
+        "button.ln",
+        {
+          onclick: () =>
+            set(
+              "allowedApps",
+              list.filter((a) => a !== app),
+            ),
+        },
+        words(app, tr("Remove")),
+      ),
+    );
+    return [
+      section(
+        "allowedApps",
+        tr("Allowed apps"),
+        tr("Only let the AI control these apps."),
+      ),
+      ...items,
+      h(
+        ".two",
+        null,
+        input,
+        btn("sec", tr("Add"), () => {
+          const name = input.value.trim();
+          if (!name || list.includes(name)) return;
+          set("allowedApps", [...list, name]);
+        }),
+      ),
+      two(
+        btn("sec", tr("Add current app"), async () => {
+          const app = await sky.invoke("foregroundApp");
+          if (app && !list.includes(app.name))
+            set("allowedApps", [...list, app.name]);
+        }),
+        btn("sec", tr("Back"), () => go("more")),
+      ),
+    ];
+  },
+  macros() {
+    const macros = prefs.macros || {};
+    const names = Object.keys(macros);
+    const items = names.map((name) =>
+      h(
+        "button.ln",
+        { onclick: () => sky.invoke("macro-play", name).catch(fail) },
+        words(name, tr("Play")),
+        btn("sec", tr("Delete"), () =>
+          sky.invoke("macro-delete", name).then(() => go("macros")),
+        ),
+      ),
+    );
+    const nameInput = h("input.find", {
+      placeholder: tr("Macro name"),
+      "aria-label": tr("Macro name"),
+    });
+    const cmdInput = h("textarea.area", {
+      placeholder: '[{"action":"click","x":100,"y":200}]',
+      "aria-label": tr("Commands"),
+      maxlength: 5000,
+    });
+    return [
+      section("macros", tr("Macros"), tr("Record and replay actions.")),
+      ...items,
+      h(
+        ".two",
+        null,
+        nameInput,
+        cmdInput,
+        btn("sec", tr("Save"), () => {
+          const name = nameInput.value.trim();
+          let commands;
+          try {
+            commands = JSON.parse(cmdInput.value || "[]");
+          } catch {
+            return fail(tr("That isn’t valid command JSON."));
+          }
+          sky
+            .invoke("macro-save", name, commands)
+            .then(() => go("macros"))
+            .catch(fail);
+        }),
+      ),
+      two(btn("sec", tr("Back"), () => go("more"))),
+    ];
+  },
 };
 const titles = {
   ai: ["Your AI", "main"],
@@ -831,6 +1013,8 @@ const titles = {
   commands: ["What you can say", "more"],
   instructions: ["Instructions", "more"],
   updates: ["Updates", "more"],
+  allowedApps: ["Allowed apps", "more"],
+  macros: ["Macros", "more"],
 };
 
 let recording;

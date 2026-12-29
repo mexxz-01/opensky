@@ -18,6 +18,12 @@ const options = {
     ["presenter", "precision", "gaming", "minimal"].includes(value),
   pointerColor: (value) =>
     typeof value === "string" && /^#([0-9a-fA-F]{3,6})$/.test(value),
+  pointerShape: (value) =>
+    ["arrow", "dot", "crosshair", "ring"].includes(value),
+  pointerSize: (value) =>
+    typeof value === "number" && [24, 34, 48].includes(value),
+  pointerOpacity: (value) =>
+    typeof value === "number" && value >= 0 && value <= 1,
   shareControls: flag,
   oneWindow: flag,
   automaticUpdates: flag,
@@ -31,6 +37,31 @@ const options = {
   setupStep: (value) =>
     typeof value === "string" && /^[a-z]{1,20}$/.test(value),
   aiTakeover: flag,
+  logCommands: flag,
+  sessionTimeout: flag,
+  sessionTimeoutMinutes: (value) =>
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 1 &&
+    value <= 10080,
+  allowedApps: (value) =>
+    Array.isArray(value) &&
+    value.every((app) => typeof app === "string" && app),
+  macros: (value) =>
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+      (list) =>
+        Array.isArray(list) &&
+        list.every(
+          (c) =>
+            c &&
+            typeof c === "object" &&
+            !Array.isArray(c) &&
+            typeof c.action === "string",
+        ),
+    ),
 };
 function setOption(config, name, value) {
   if (!Object.hasOwn(options, name) || !options[name](value))
