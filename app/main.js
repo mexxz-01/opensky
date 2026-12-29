@@ -4681,7 +4681,7 @@ function onScreenLock() {
 function startTakeoverBridge() {
   if (takeoverBridge || !config.aiTakeover) return;
   const token = crypto.randomBytes(24).toString("hex");
-  const file = path.join(app.getPath("userData"), "bridge.json");
+  const file = path.join(app.getPath("userData"), "mexxzopensky.json");
   takeoverBridgePath = file;
   const server = http.createServer((req, res) => {
     const send = (code, body) => {
